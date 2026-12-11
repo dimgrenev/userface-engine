@@ -6,7 +6,7 @@
  * canonical ComponentProp format.
  */
 
-import type { ComponentProp } from './core-engine';
+import type { ComponentProp } from './component-prop';
 
 /**
  * Loose input shape accepted by normalizer.

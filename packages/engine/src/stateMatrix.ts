@@ -14,7 +14,7 @@
  * Public API: generateStates(props, options?)
  */
 
-import type { ComponentProp } from './core-engine';
+import type { ComponentProp } from './component-prop';
 import type { FaceJsonV2 } from './schemas/face-v2.schema';
 
 // ---------------------------------------------------------------------------

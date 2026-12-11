@@ -6,7 +6,8 @@ import type {
   UfErrorPayload,
 } from './public-types';
 
-import { CoreEngine, type ComponentProp } from './core-engine';
+import { CoreEngine } from './core-engine';
+import type { ComponentProp } from './component-prop';
 import { BabelTransformer, ZodValidator, ReactRenderer, VueRenderer, SvelteRenderer } from './adapters/core-adapters';
 import { generateStates as _generateStates, type StateEntry, type GenerateStatesOptions } from './stateMatrix';
 

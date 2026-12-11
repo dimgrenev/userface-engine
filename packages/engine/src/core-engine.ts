@@ -4,6 +4,8 @@
  */
 
 import { UniversalCodeSanitizer, Framework } from './codeSanitizer';
+import type { ComponentProp } from './component-prop';
+export type { ComponentProp } from './component-prop';
 import {
   mapTypeRich as _mapTypeRich,
   extractLocalAliases as _extractLocalAliases,
@@ -140,17 +142,6 @@ function ufHashFNV1a(s: string): string {
   } catch {
     return 'fnv1a:0:0';
   }
-}
-
-export interface ComponentProp {
-  name: string;
-  type: string;
-  required: boolean;
-  description: string;
-  defaultValue?: any;
-  enumValues?: string[]; // Для enum типов
-  fields?: ComponentProp[]; // Для object типов
-  options?: string[]; // Для select-типов (string-literal unions)
 }
 
 export interface EngineDependencies {

@@ -20,7 +20,8 @@ import type {
   BudgetMode,
   PolicyPack,
 } from './types';
-import type { ComponentSpec, ComponentProp } from '../core-engine';
+import type { ComponentSpec } from '../core-engine';
+import type { ComponentProp } from '../component-prop';
 
 // ---------------------------------------------------------------------------
 // Compiled matcher type
