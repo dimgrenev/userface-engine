@@ -714,6 +714,7 @@
       "enums": {
         "openOn": [
           "click",
+          "hover",
           "context"
         ],
         "surface": [
@@ -1200,6 +1201,7 @@
     },
     "Select": {
       "props": [
+        "align",
         "aria-label",
         "aria-labelledby",
         "contentClassName",
@@ -1212,6 +1214,7 @@
         "error",
         "form",
         "fullWidth",
+        "icon",
         "iconOnly",
         "items",
         "label",
@@ -1242,6 +1245,10 @@
           "popover",
           "sheet",
           "side"
+        ],
+        "align": [
+          "start",
+          "end"
         ]
       },
       "acceptsChildren": false,
@@ -1503,6 +1510,7 @@
         "aria-label",
         "aria-labelledby",
         "autoFocus",
+        "border",
         "defaultValue",
         "disabled",
         "items",
@@ -1525,8 +1533,7 @@
           "manual"
         ],
         "variant": [
-          "pill",
-          "underline"
+          "pill"
         ]
       },
       "acceptsChildren": false,

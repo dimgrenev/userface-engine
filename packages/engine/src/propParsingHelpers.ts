@@ -3,7 +3,7 @@
  * Single source of truth for regex-based type mapping and union parsing.
  */
 
-import type { ComponentProp } from './core-engine';
+import type { ComponentProp } from './component-prop';
 
 // ---------------------------------------------------------------------------
 // String-literal union parsing
