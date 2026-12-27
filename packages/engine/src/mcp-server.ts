@@ -22,7 +22,7 @@ import { statSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { readComponentFiles, discoverComponents } from './fs-helpers';
 import { createEngine, type EngineInstance } from './createEngine';
 import type { CreateEngineOptions } from './createEngine';
-import { getComponentFaceJsonFileNames } from './faceJsonPaths';
+import { getComponentUserfaceJsonFileNames } from './userface-contract/paths.js';
 import { scanRegistry } from './registry';
 import { RuleEngine, basePolicyPack, type ValidateMode, type BudgetMode } from './rules/index';
 import { validateComposition, listPatterns, loadPatternById } from './face-ui/compositionValidator';
@@ -259,7 +259,7 @@ class UserfaceEngineMcpServer {
       {
         name: 'component_list',
         description:
-          'List all components under a directory with metadata: name, framework, props summary, face.json status. Use detail=true for full prop definitions.',
+          'List all components under a directory with metadata: name, framework, props summary, userface.json status. Use detail=true for full prop definitions.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -307,7 +307,7 @@ class UserfaceEngineMcpServer {
       {
         name: 'component_composition_guide',
         description:
-          'Get a composition guide for a component from face.json v2. Returns required/recommended parts, part tree, keyboard shortcuts, ARIA requirements, and example JSX structure. Ideal for AI code generation.',
+          'Get a composition guide for a component from userface.json v2. Returns required/recommended parts, part tree, keyboard shortcuts, ARIA requirements, and example JSX structure. Ideal for AI code generation.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -320,7 +320,7 @@ class UserfaceEngineMcpServer {
       {
         name: 'component_contract',
         description:
-          'Get the full face.json v2 contract for a component, including behavior, keyboard, aria, composition, and platform sections.',
+          'Get the full userface.json v2 contract for a component, including behavior, keyboard, aria, composition, and platform sections.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -541,7 +541,7 @@ class UserfaceEngineMcpServer {
       code = files.find(f => f.name === entry)?.content;
     } catch { /* best effort */ }
 
-    // Load face.json so v2 rules (hasFaceJson: true) can fire
+    // Load userface.json so v2 rules (hasFaceJson: true) can fire
     const faceJson = this.loadFaceJson(spec.name);
 
     const report = this.ruleEngine.validate(spec, {
@@ -626,7 +626,7 @@ class UserfaceEngineMcpServer {
   private async toolCompositionGuide(name: string, dir?: string) {
     const faceJson = this.loadFaceJson(name, dir);
     if (!faceJson) {
-      return { error: `No face.json found for component "${name}"` };
+      return { error: `No userface.json found for component "${name}"` };
     }
 
     const composition = faceJson.composition;
@@ -689,7 +689,7 @@ class UserfaceEngineMcpServer {
   private async toolComponentContract(name: string, dir?: string) {
     const faceJson = this.loadFaceJson(name, dir);
     if (!faceJson) {
-      return { error: `No face.json found for component "${name}"` };
+      return { error: `No userface.json found for component "${name}"` };
     }
     return faceJson;
   }
@@ -914,7 +914,7 @@ class UserfaceEngineMcpServer {
   }
 
   // -------------------------------------------------------------------------
-  // Shared helper: load face.json for a component by name
+  // Shared helper: load userface.json for a component by name
   // -------------------------------------------------------------------------
 
   private loadFaceJson(name: string, dir?: string): any {
@@ -929,7 +929,7 @@ class UserfaceEngineMcpServer {
     }
     const candidates: string[] = [];
     for (const searchDir of searchDirs) {
-      candidates.push(...getComponentFaceJsonFileNames(name).map((fileName) => resolve(searchDir, name, fileName)));
+      candidates.push(...getComponentUserfaceJsonFileNames(name).map((fileName) => resolve(searchDir, name, fileName)));
     }
     try {
       for (const filePath of candidates) {

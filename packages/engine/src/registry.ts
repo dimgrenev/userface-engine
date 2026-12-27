@@ -1,6 +1,6 @@
 /**
  * Component Registry — scans a directory tree, discovers components,
- * reads face.json contracts, and falls back to lightweight regex extraction.
+ * reads userface.json contracts, and falls back to lightweight regex extraction.
  * Supports mtime-based caching for incremental re-scans.
  */
 
@@ -9,7 +9,7 @@ import { resolve, join, basename, extname, relative } from 'node:path';
 import { discoverComponents, findEntriesInDir } from './fs-helpers';
 import { extractPropsFromCode } from './propParsingHelpers';
 import { safeParseFaceJsonV2 } from './schemas/face-v2.schema';
-import { getComponentFaceJsonFileNames } from './faceJsonPaths';
+import { getComponentUserfaceJsonFileNames } from './userface-contract/paths.js';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -33,11 +33,11 @@ export interface RegistryEntry {
   entry: string;
   /** Detected framework */
   framework: 'react' | 'vue' | 'svelte' | 'unknown';
-  /** Whether a face.json was found */
+  /** Whether a userface.json was found */
   hasFaceJson: boolean;
   /** Extracted props summary */
   props: RegistryPropSummary[];
-  /** Number of states defined in face.json (0 if no face.json) */
+  /** Number of states defined in userface.json (0 if no userface.json) */
   statesCount: number;
   /** Diagnostics/warnings encountered during scan */
   diagnostics: string[];
@@ -120,7 +120,7 @@ function tryReadFaceJson(dir: string, componentName: string): {
 } | null {
   const diagnostics: string[] = [];
 
-  for (const pattern of getComponentFaceJsonFileNames(componentName)) {
+  for (const pattern of getComponentUserfaceJsonFileNames(componentName)) {
     const fp = join(dir, pattern);
     if (!existsSync(fp)) continue;
 

@@ -18,7 +18,7 @@ import { resolve, basename, dirname } from 'node:path';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { readComponentFiles, discoverComponents } from './fs-helpers';
 import { createEngine, type CreateEngineOptions, type EngineInstance } from './createEngine';
-import { getComponentFaceJsonFileNames } from './faceJsonPaths';
+import { getComponentUserfaceJsonFileNames } from './userface-contract/paths.js';
 import { withOfflineExecutionPolicy } from './offline-policy';
 import {
   checkFromValidationReport,
@@ -406,15 +406,15 @@ async function cmdConnect(args: string[], config: any = {}) {
   const dirs = discoverComponents(resolve(cwd, componentsDir));
   out(`  ✓ Components: ${dirs.length} found in ${componentsDir}/\n`);
 
-  // 3. Generate face.json for components without it
+  // 3. Generate userface.json for components without it
   let existingFaces = 0;
   let generated = 0;
   const engine = createProjectEngine();
 
   for (const dir of dirs) {
     try {
-      const facePath = resolve(dir, 'face.json');
-      if (existsSync(facePath) && !overwrite) {
+      const facePath = resolve(dir, 'userface.json');
+      if (!overwrite && getComponentUserfaceJsonFileNames(basename(dir)).some(name => existsSync(resolve(dir, name)))) {
         existingFaces++;
         continue;
       }
@@ -427,7 +427,7 @@ async function cmdConnect(args: string[], config: any = {}) {
 
       const face: any = {
         name: spec.name,
-        description: `Auto-generated face.json for ${spec.name}`,
+        description: `Auto-generated userface.json for ${spec.name}`,
         props: {},
         states: [{ name: 'Default', props: {} }],
       };
@@ -444,7 +444,7 @@ async function cmdConnect(args: string[], config: any = {}) {
       }
 
       if (dryRun) {
-        out(`    [dry-run] would generate face.json for ${basename(dir)}\n`);
+        out(`    [dry-run] would generate userface.json for ${basename(dir)}\n`);
       } else {
         writeFileSync(facePath, JSON.stringify(face, null, 2) + '\n', 'utf-8');
       }
@@ -495,9 +495,9 @@ async function cmdStates(path: string, args: string[], _config: any = {}) {
   const { files, entry } = readComponentFiles(cwd, path);
   const spec = await engine.analyzeComponent(files, { entryPath: entry });
 
-  // Optional: read manual states from face.json
+  // Optional: read manual states from userface.json
   let manualStates: Record<string, Record<string, any>> | undefined;
-  const facePath = flagValue(args, '--face');
+  const facePath = flagValue(args, '--userface') || flagValue(args, '--face');
   if (facePath) {
     try {
       const face = JSON.parse(readFileSync(resolve(cwd, facePath), 'utf-8'));
@@ -766,9 +766,9 @@ function loadComponentFaceJson(cwd: string, targetPath: string, componentName: s
   try {
     if (statSync(absPath).isDirectory()) dir = absPath;
   } catch {
-    // readComponentFiles will report the real source-path problem; face.json is best-effort.
+    // readComponentFiles will report the real source-path problem; userface.json is best-effort.
   }
-  const candidates = getComponentFaceJsonFileNames(componentName)
+  const candidates = getComponentUserfaceJsonFileNames(componentName)
     .map((fileName) => resolve(dir, fileName));
   for (const candidate of candidates) {
     try {
@@ -980,7 +980,7 @@ async function cmdRegistryScan(subArgs: string[], config: any = {}) {
       '',
     ];
     for (const c of index.components) {
-      const faceTag = c.hasFaceJson ? ' [face.json]' : '';
+      const faceTag = c.hasFaceJson ? ' [userface.json]' : '';
       const propsTag = c.props.length > 0 ? ` (${c.props.length} props)` : '';
       lines.push(`  ${c.name} — ${c.framework}${faceTag}${propsTag}`);
     }
@@ -1074,7 +1074,7 @@ async function cmdDiff(args: string[], _config: any = {}) {
   const headPath = flagValue(args, '--head') || args[1];
 
   if (!basePath || !headPath) {
-    process.stderr.write('Error: both --base and --head paths required\nUsage: userface diff --base old.face.json --head new.face.json\n');
+    process.stderr.write('Error: both --base and --head paths required\nUsage: userface diff --base old.userface.json --head new.userface.json\n');
     process.exit(1);
   }
 
@@ -1823,7 +1823,7 @@ Binary aliases:
   userface-engine      Backward-compatible engine alias
 
 Usage:
-  userface connect [--root <dir>]           Generate face.json contracts
+  userface connect [--root <dir>]           Generate userface.json contracts
   userface analyze  <path>                  Analyze a component
   userface validate <path>                  Validate a component (quality gate)
   userface readiness [--root dir]           Analyze repo readiness for AI UI acceptance
@@ -1831,10 +1831,10 @@ Usage:
   userface trust [path...] [--offline]      Emit local data-boundary Userface Proof
   userface merge-gate verify [evidence]     Verify version-bound review evidence for CI
   userface proof-schema                     Print userface-proof@1 JSON Schema
-  userface states   <path> [--face f.json]  Generate visual states
+  userface states   <path> [--userface f.json]  Generate visual states
   userface materialize <path> [--output p] [--framework f] Materialize face document to React/Vue/HTML code
   userface composition-validate <path> [--registry-dir d] [--registry-manifest p] [--enforce-registry-boundary] [--patterns p] Validate face composition
-  userface diff --base <old.json> --head <new.json>  Diff face.json contracts
+  userface diff --base <old.json> --head <new.json>  Diff userface.json contracts
   userface render   <path> --props '{...}'  Render with props (SSR)
   userface test     --dir <path>            Test all components
   userface registry scan <dir>              Scan for components
@@ -1848,7 +1848,7 @@ Options:
   --dir <path>       Directory of components (for test/registry)
   --components-dir <path> Component registry root (for readiness)
   --ui-doc <path>    Representative face first-screen document (for readiness)
-  --face <path>      Path to face.json with manual states (for states)
+  --userface <path>      Path to userface.json with manual states (for states)
   --format <type>    Output format: json, markdown/summary, github-annotations, plain, github, or gitlab where supported
   --proof <path>     Write Userface Proof JSON (for guard)
   --summary <path>   Write Markdown summary (for guard/trust/merge-gate)

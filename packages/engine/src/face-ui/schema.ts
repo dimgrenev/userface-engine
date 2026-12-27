@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import {
-  FACE_UI_SCHEMA,
+  FACE_UI_SCHEMA, LEGACY_FACE_UI_SCHEMA,
   FACE_UI_SCHEMA_VERSION,
 } from './types';
 
@@ -32,7 +32,7 @@ export const FaceUiNodeSchema: z.ZodTypeAny = z.lazy(() =>
 );
 
 export const FaceUiDocSchema = z.object({
-  schema: z.literal(FACE_UI_SCHEMA),
+  schema: z.enum([FACE_UI_SCHEMA, LEGACY_FACE_UI_SCHEMA]),
   'schema-version': z.literal(FACE_UI_SCHEMA_VERSION),
   root: FaceUiNodeSchema,
   meta: z
@@ -49,7 +49,7 @@ export function isFaceUiDoc(value: unknown): boolean {
     value
     && typeof value === 'object'
     && !Array.isArray(value)
-    && (value as Record<string, unknown>).schema === FACE_UI_SCHEMA
+    && ((value as Record<string, unknown>).schema === FACE_UI_SCHEMA || (value as Record<string, unknown>).schema === LEGACY_FACE_UI_SCHEMA)
     && (value as Record<string, unknown>)['schema-version'] === FACE_UI_SCHEMA_VERSION
     && (value as Record<string, unknown>).root,
   );

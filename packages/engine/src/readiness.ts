@@ -560,11 +560,11 @@ function buildPilotVerdict(params: {
     blockers.push('The first-screen candidate is not safe to use as the pilot target.');
   }
   if (params.components.length > 0 && params.contracted === 0 && !hasPropSignal) {
-    blockers.push('Components were found, but no face.json or TypeScript prop signal was available.');
-    requiredFixes.add('Add face.json contracts or TypeScript props for the pilot components.');
+    blockers.push('Components were found, but no userface.json or TypeScript prop signal was available.');
+    requiredFixes.add('Add userface.json contracts or TypeScript props for the pilot components.');
   }
   if (params.pilotTarget.used > 0 && params.pilotTarget.contractCoverage < 1) {
-    requiredFixes.add('Add face.json contracts for the components used by representative face documents.');
+    requiredFixes.add('Add userface.json contracts for the components used by representative face documents.');
   }
 
   for (const check of params.checks) {
@@ -612,13 +612,13 @@ function classifyComponentReadiness(root: string, components: RegistryEntry[]) {
     const path = componentSummaryPath(root, component);
     const blockers: string[] = [];
     if (component.framework !== 'react') blockers.push(`framework is ${component.framework}`);
-    if (!component.hasFaceJson) blockers.push('missing face.json contract');
+    if (!component.hasFaceJson) blockers.push('missing userface.json contract');
     if (component.diagnostics.length > 0) blockers.push(`${component.diagnostics.length} registry diagnostic(s)`);
     if (blockers.length === 0) {
       safe.push({
         name: component.name,
         path,
-        reason: 'React component with face.json contract and no registry diagnostics.',
+        reason: 'React component with userface.json contract and no registry diagnostics.',
       });
       continue;
     }
@@ -835,26 +835,26 @@ export function createReadinessReport(options: CreateReadinessReportOptions = {}
       : pilotTarget.used > 0 && pilotTarget.unresolved.length > 0
         ? check('contracts', 'Pilot target contracts', 'failed', 25, `${pilotTarget.unresolved.length} component(s) used by face documents were not found in the registry.`, 'Fix face component names or registry discovery before treating AI UI as accepted.')
         : pilotTarget.used > 0 && pilotTarget.contractCoverage >= 1
-          ? check('contracts', 'Pilot target contracts', 'passed', 100, `${pilotTarget.contracted}/${pilotTarget.used} pilot target component(s) have face.json contracts.`)
+          ? check('contracts', 'Pilot target contracts', 'passed', 100, `${pilotTarget.contracted}/${pilotTarget.used} pilot target component(s) have userface.json contracts.`)
           : pilotTarget.used > 0
-            ? check('contracts', 'Pilot target contracts', 'failed', 25, `${pilotTarget.contracted}/${pilotTarget.used} pilot target component(s) have face.json contracts.`, 'Add face.json contracts for the components used by representative face documents.')
+            ? check('contracts', 'Pilot target contracts', 'failed', 25, `${pilotTarget.contracted}/${pilotTarget.used} pilot target component(s) have userface.json contracts.`, 'Add userface.json contracts for the components used by representative face documents.')
             : contractCoverage >= 0.7
-        ? check('contracts', 'Component contracts', 'passed', 100, `${contracted}/${components.length} components have face.json contracts.`)
+        ? check('contracts', 'Component contracts', 'passed', 100, `${contracted}/${components.length} components have userface.json contracts.`)
         : contractCoverage >= 0.3
-          ? check('contracts', 'Component contracts', 'warning', 60, `${contracted}/${components.length} components have face.json contracts.`, 'Generate or curate face.json contracts for the highest-traffic components first.')
-          : check('contracts', 'Component contracts', 'failed', 25, `${contracted}/${components.length} components have face.json contracts.`, 'Generate or curate face.json contracts before treating AI UI as accepted.'),
+          ? check('contracts', 'Component contracts', 'warning', 60, `${contracted}/${components.length} components have userface.json contracts.`, 'Generate or curate userface.json contracts for the highest-traffic components first.')
+          : check('contracts', 'Component contracts', 'failed', 25, `${contracted}/${components.length} components have userface.json contracts.`, 'Generate or curate userface.json contracts before treating AI UI as accepted.'),
     components.length > 0 && pilotTarget.used > 0 && pilotTarget.contractCoverage >= 1 && contractCoverage < 0.3
-      ? check('library_contracts', 'Library contract expansion', 'passed', 85, `${contracted}/${components.length} total components have face.json contracts; pilot target is covered. Expand high-traffic contracts after the paid pilot.`)
+      ? check('library_contracts', 'Library contract expansion', 'passed', 85, `${contracted}/${components.length} total components have userface.json contracts; pilot target is covered. Expand high-traffic contracts after the paid pilot.`)
       : components.length === 0
         ? check('library_contracts', 'Library contract expansion', 'not_run', 0, 'Library contract expansion did not run.')
         : contracted === 0
           ? check('library_contracts', 'Library contract expansion', 'not_run', 0, 'No contracted component baseline exists yet.')
           : contractCoverage >= 0.3
             ? check('library_contracts', 'Library contract expansion', 'passed', 90, 'Library contract coverage is acceptable for this readiness pass.')
-            : check('library_contracts', 'Library contract expansion', 'warning', 45, `${contracted}/${components.length} total components have face.json contracts.`, 'Expand contracts to the highest-traffic components after the pilot target is covered.'),
+            : check('library_contracts', 'Library contract expansion', 'warning', 45, `${contracted}/${components.length} total components have userface.json contracts.`, 'Expand contracts to the highest-traffic components after the pilot target is covered.'),
     diagnostics === 0
       ? check('registry_diagnostics', 'Registry diagnostics', components.length > 0 ? 'passed' : 'not_run', components.length > 0 ? 100 : 0, components.length > 0 ? 'Component registry scan produced no diagnostics.' : 'Registry diagnostics did not run.')
-      : check('registry_diagnostics', 'Registry diagnostics', 'warning', 65, `${diagnostics} registry diagnostic(s) found.`, 'Fix malformed face.json files or component entry detection warnings.'),
+      : check('registry_diagnostics', 'Registry diagnostics', 'warning', 65, `${diagnostics} registry diagnostic(s) found.`, 'Fix malformed userface.json files or component entry detection warnings.'),
     tokenStyleRisks.status === 'passed'
       ? check('token_style', 'Token/style risks', 'passed', 90, 'Token/style signal is present or not blocking for this readiness pass.')
       : check('token_style', 'Token/style risks', tokenStyleRisks.status, tokenStyleRisks.status === 'failed' ? 30 : 60, tokenStyleRisks.risks[0]?.summary || 'Token/style readiness needs review.', tokenStyleRisks.risks[0]?.action),

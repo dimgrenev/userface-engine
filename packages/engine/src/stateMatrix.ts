@@ -1,6 +1,6 @@
 /**
  * State Matrix — generates all meaningful visual states for a component
- * from its prop definitions and face.json v2 contracts.
+ * from its prop definitions and userface.json v2 contracts.
  *
  * Strategy: "one-at-a-time" (default)
  *   For each prop with enumerable values, generate a state where only
@@ -8,7 +8,7 @@
  *   states instead of product(options_per_prop).
  *
  * v2 Enhancement:
- *   When a face.json v2 is provided, behavior-driven states are auto-generated
+ *   When a userface.json v2 is provided, behavior-driven states are auto-generated
  *   (open/closed for overlays, focused for navigation items, etc.)
  *
  * Public API: generateStates(props, options?)
@@ -36,13 +36,13 @@ export interface StateEntry {
 }
 
 export interface GenerateStatesOptions {
-  /** Manually authored states (from face.json `states` field). Merged with defaults. */
+  /** Manually authored states (from userface.json `states` field). Merged with defaults. */
   manualStates?: Record<string, Record<string, any>>;
   /** Maximum number of states to return (default 100). Manual states have priority. */
   maxStates?: number;
   /** Generation strategy (default 'one-at-a-time'). */
   strategy?: 'one-at-a-time' | 'cartesian';
-  /** face.json v2 data for behavior-driven state generation. */
+  /** userface.json v2 data for behavior-driven state generation. */
   faceV2?: FaceJsonV2;
 }
 
@@ -266,7 +266,7 @@ function generateCartesian(
  * Generate all meaningful visual states for a component.
  *
  * @param props - Component prop definitions (from ComponentSpec.props)
- * @param options - Optional settings: manual states, max limit, strategy, face.json v2
+ * @param options - Optional settings: manual states, max limit, strategy, userface.json v2
  * @returns Array of named states, each with a full prop set
  */
 export function generateStates(

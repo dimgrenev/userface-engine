@@ -1,5 +1,5 @@
 /**
- * Face JSON Diff — compares two face.json files and produces a list of changes
+ * Face JSON Diff — compares two userface.json files and produces a list of changes
  * with severity classification (breaking / warning / info).
  *
  * Used for PR review, CI gates, and versioning of component contracts.

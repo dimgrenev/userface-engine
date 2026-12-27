@@ -32,12 +32,12 @@ Required fixes:
 
 ## Safe Components
 
-- BillingDashboard (src/components/BillingDashboard) - React component with face.json contract and no registry diagnostics.
-- BillingTable (src/components/BillingTable) - React component with face.json contract and no registry diagnostics.
-- InternalDebugPanel (src/components/InternalDebugPanel) - React component with face.json contract and no registry diagnostics.
-- KpiCard (src/components/KpiCard) - React component with face.json contract and no registry diagnostics.
-- PlanBanner (src/components/PlanBanner) - React component with face.json contract and no registry diagnostics.
-- UsageMeter (src/components/UsageMeter) - React component with face.json contract and no registry diagnostics.
+- BillingDashboard (src/components/BillingDashboard) - React component with userface.json contract and no registry diagnostics.
+- BillingTable (src/components/BillingTable) - React component with userface.json contract and no registry diagnostics.
+- InternalDebugPanel (src/components/InternalDebugPanel) - React component with userface.json contract and no registry diagnostics.
+- KpiCard (src/components/KpiCard) - React component with userface.json contract and no registry diagnostics.
+- PlanBanner (src/components/PlanBanner) - React component with userface.json contract and no registry diagnostics.
+- UsageMeter (src/components/UsageMeter) - React component with userface.json contract and no registry diagnostics.
 
 ## Unsafe Components
 
@@ -63,7 +63,7 @@ Required evidence:
 - passed: Framework - next@15.0.0 detected.
 - passed: TypeScript - TypeScript signal detected.
 - passed: Components - 6 component(s) discovered in src/components.
-- passed: Pilot target contracts - 5/5 pilot target component(s) have face.json contracts.
+- passed: Pilot target contracts - 5/5 pilot target component(s) have userface.json contracts.
 - passed: Library contract expansion - Library contract coverage is acceptable for this readiness pass.
 - passed: Registry diagnostics - Component registry scan produced no diagnostics.
 - passed: Token/style risks - Token/style signal is present or not blocking for this readiness pass.

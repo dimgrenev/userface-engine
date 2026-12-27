@@ -1,8 +1,8 @@
 /**
- * Generate face.json from Storybook stories.
+ * Generate userface.json from Storybook stories.
  *
  * Reads a .stories.tsx file, parses it with the CSF parser,
- * converts argTypes to face.json prop definitions and stories
+ * converts argTypes to userface.json prop definitions and stories
  * to state presets. Merges with engine-detected props when available.
  *
  * @module
@@ -17,7 +17,7 @@ import { convertStoriesToStates, type FaceStatePreset } from './story-converter.
 export interface GeneratedFaceJson {
   /** Component name (PascalCase) */
   name: string;
-  /** face.json format version */
+  /** userface.json format version */
   version: 1;
   /** Prop definitions derived from argTypes + engine inference */
   controls: FacePropDef[];
@@ -44,7 +44,7 @@ export interface FaceGeneratorOptions {
 // ─── Main API ────────────────────────────────────────────────
 
 /**
- * Generate a face.json object from Storybook stories source code.
+ * Generate a userface.json object from Storybook stories source code.
  *
  * Priority: storybook argTypes > engine inference (unless preferEngineProps).
  * Stories become state presets. Default args become prop defaults.
@@ -93,7 +93,7 @@ export function generateFaceFromStories(
 
 /**
  * Serialize a GeneratedFaceJson to a formatted JSON string suitable
- * for writing to disk as face.json.
+ * for writing to disk as userface.json.
  */
 export function serializeFaceJson(face: GeneratedFaceJson): string {
   // Clean output: omit empty arrays, null values, meta

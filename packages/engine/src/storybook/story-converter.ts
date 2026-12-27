@@ -1,5 +1,5 @@
 /**
- * Convert parsed Storybook stories to face.json state presets.
+ * Convert parsed Storybook stories to userface.json state presets.
  */
 
 import type { CsfStory } from './csf-parser.js';
@@ -17,7 +17,7 @@ export interface FaceStatePreset {
 // ─── Main API ────────────────────────────────────────────────
 
 /**
- * Convert an array of parsed CSF stories into face.json state presets.
+ * Convert an array of parsed CSF stories into userface.json state presets.
  * Each story becomes a preset with merged args (default + story-specific).
  */
 export function convertStoriesToStates(

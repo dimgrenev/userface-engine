@@ -126,6 +126,7 @@
       "props": [
         "align",
         "aria-expanded",
+        "bordered",
         "chevron",
         "children",
         "copyText",
@@ -702,6 +703,7 @@
         "disabled",
         "items",
         "labels",
+        "matchTriggerWidth",
         "onOpenChange",
         "onSelect",
         "open",
@@ -802,11 +804,18 @@
         "role",
         "scrollLock",
         "title",
+        "titleIcon",
+        "titleVariant",
         "trigger",
         "width"
       ],
       "required": [],
       "enums": {
+        "titleVariant": [
+          "body",
+          "label",
+          "heading"
+        ],
         "placement": [
           "center",
           "start",
@@ -1204,6 +1213,7 @@
         "align",
         "aria-label",
         "aria-labelledby",
+        "bordered",
         "contentClassName",
         "contentMinWidth",
         "defaultOpen",
@@ -1561,6 +1571,8 @@
         "iconPosition",
         "inset",
         "membrane",
+        "overflowIndicator",
+        "revealOnHover",
         "size",
         "stretchText",
         "truncate",
@@ -1625,6 +1637,10 @@
           "start",
           "center",
           "end"
+        ],
+        "overflowIndicator": [
+          "fade",
+          "ellipsis"
         ]
       },
       "acceptsChildren": true,
@@ -1655,6 +1671,7 @@
         "leading",
         "membrane",
         "meta",
+        "overflowIndicator",
         "stretchText",
         "tone",
         "truncate",
@@ -1696,6 +1713,10 @@
           "start",
           "center",
           "end"
+        ],
+        "overflowIndicator": [
+          "fade",
+          "ellipsis"
         ]
       },
       "acceptsChildren": true,
@@ -1839,7 +1860,9 @@
         "items",
         "onExpandedChange",
         "onValueChange",
+        "renderActions",
         "renderNode",
+        "selectedValues",
         "value",
         "variant"
       ],

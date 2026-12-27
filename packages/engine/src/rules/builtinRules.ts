@@ -6,7 +6,7 @@
 import type { Rule } from './types';
 
 // ---------------------------------------------------------------------------
-// Contract rules — validate component against its contract/face.json
+// Contract rules — validate component against its contract/userface.json
 // ---------------------------------------------------------------------------
 
 export const contractRules: Rule[] = [
@@ -140,13 +140,13 @@ export const structuralRules: Rule[] = [
 ];
 
 // ---------------------------------------------------------------------------
-// face.json v2 rules — validate behavior/platform contracts against source
+// userface.json v2 rules — validate behavior/platform contracts against source
 // ---------------------------------------------------------------------------
 
 export const v2BehaviorRules: Rule[] = [
   {
     id: 'v2/focus-trap-impl',
-    description: 'Component declares focusTrap in face.json but source does not use useLayer, useFocusTrap or <dialog>.',
+    description: 'Component declares focusTrap in userface.json but source does not use useLayer, useFocusTrap or <dialog>.',
     severity: 'error',
     confidence: 0.9,
     match: { component: '*', hasFaceJson: true },
@@ -157,7 +157,7 @@ export const v2BehaviorRules: Rule[] = [
   },
   {
     id: 'v2/scroll-lock-impl',
-    description: 'Component declares scrollLock in face.json but source does not use useBodyScrollLock, useScrollLock or <dialog>.',
+    description: 'Component declares scrollLock in userface.json but source does not use useBodyScrollLock, useScrollLock or <dialog>.',
     severity: 'warning',
     confidence: 0.85,
     match: { component: '*', hasFaceJson: true },
@@ -168,7 +168,7 @@ export const v2BehaviorRules: Rule[] = [
   },
   {
     id: 'v2/dismiss-escape-impl',
-    description: 'Component declares dismissOnEscape in face.json but source does not use useLayer, useDismiss, <dialog>, or CloseWatcher.',
+    description: 'Component declares dismissOnEscape in userface.json but source does not use useLayer, useDismiss, <dialog>, or CloseWatcher.',
     severity: 'error',
     confidence: 0.9,
     match: { component: '*', hasFaceJson: true },
@@ -179,7 +179,7 @@ export const v2BehaviorRules: Rule[] = [
   },
   {
     id: 'v2/roving-focus-impl',
-    description: 'Component declares rovingFocus in face.json but source does not use useRovingFocus.',
+    description: 'Component declares rovingFocus in userface.json but source does not use useRovingFocus.',
     severity: 'warning',
     confidence: 0.85,
     match: { component: '*', hasFaceJson: true },
@@ -190,7 +190,7 @@ export const v2BehaviorRules: Rule[] = [
   },
   {
     id: 'v2/drag-dismiss-impl',
-    description: 'Component declares dragToDismiss in face.json but source does not handle touch events.',
+    description: 'Component declares dragToDismiss in userface.json but source does not handle touch events.',
     severity: 'warning',
     confidence: 0.8,
     match: { component: '*', hasFaceJson: true },
@@ -204,7 +204,7 @@ export const v2BehaviorRules: Rule[] = [
 export const v2PlatformRules: Rule[] = [
   {
     id: 'v2/platform-dialog',
-    description: 'Component declares platform.dialog in face.json but source does not use <dialog> element.',
+    description: 'Component declares platform.dialog in userface.json but source does not use <dialog> element.',
     severity: 'error',
     confidence: 0.95,
     match: { component: '*', hasFaceJson: true },
@@ -215,7 +215,7 @@ export const v2PlatformRules: Rule[] = [
   },
   {
     id: 'v2/platform-popover',
-    description: 'Component declares platform.popover in face.json but source does not use [popover] attribute.',
+    description: 'Component declares platform.popover in userface.json but source does not use [popover] attribute.',
     severity: 'warning',
     confidence: 0.8,
     match: { component: '*', hasFaceJson: true },
@@ -226,7 +226,7 @@ export const v2PlatformRules: Rule[] = [
   },
   {
     id: 'v2/platform-anchor',
-    description: 'Component declares platform.anchorPositioning in face.json but source does not use CSS Anchor or useFloating.',
+    description: 'Component declares platform.anchorPositioning in userface.json but source does not use CSS Anchor or useFloating.',
     severity: 'info',
     confidence: 0.75,
     match: { component: '*', hasFaceJson: true },
@@ -289,6 +289,6 @@ export const builtinRules: Rule[] = [
 export const basePolicyPack = {
   name: 'base',
   version: '0.2.0',
-  description: 'Built-in rules for contract validation, a11y basics, structural patterns, and face.json v2 behavior/platform/aria contracts.',
+  description: 'Built-in rules for contract validation, a11y basics, structural patterns, and userface.json v2 behavior/platform/aria contracts.',
   rules: builtinRules,
 };

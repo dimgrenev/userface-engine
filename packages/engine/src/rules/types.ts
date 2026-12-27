@@ -18,7 +18,7 @@ export interface RuleMatch {
   prop?: string;
   /** Match by framework */
   framework?: string;
-  /** Match by presence of face.json */
+  /** Match by presence of userface.json */
   hasFaceJson?: boolean;
   /** Custom predicate key (for programmatic rules) */
   custom?: string;

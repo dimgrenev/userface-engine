@@ -1,5 +1,5 @@
 /**
- * Storybook CSF parser and converters for face.json integration.
+ * Storybook CSF parser and converters for userface.json integration.
  *
  * @module storybook
  */

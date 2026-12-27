@@ -88,32 +88,32 @@
       {
         "name": "BillingDashboard",
         "path": "src/components/BillingDashboard",
-        "reason": "React component with face.json contract and no registry diagnostics."
+        "reason": "React component with userface.json contract and no registry diagnostics."
       },
       {
         "name": "BillingTable",
         "path": "src/components/BillingTable",
-        "reason": "React component with face.json contract and no registry diagnostics."
+        "reason": "React component with userface.json contract and no registry diagnostics."
       },
       {
         "name": "InternalDebugPanel",
         "path": "src/components/InternalDebugPanel",
-        "reason": "React component with face.json contract and no registry diagnostics."
+        "reason": "React component with userface.json contract and no registry diagnostics."
       },
       {
         "name": "KpiCard",
         "path": "src/components/KpiCard",
-        "reason": "React component with face.json contract and no registry diagnostics."
+        "reason": "React component with userface.json contract and no registry diagnostics."
       },
       {
         "name": "PlanBanner",
         "path": "src/components/PlanBanner",
-        "reason": "React component with face.json contract and no registry diagnostics."
+        "reason": "React component with userface.json contract and no registry diagnostics."
       },
       {
         "name": "UsageMeter",
         "path": "src/components/UsageMeter",
-        "reason": "React component with face.json contract and no registry diagnostics."
+        "reason": "React component with userface.json contract and no registry diagnostics."
       }
     ],
     "unsafe": []
@@ -262,7 +262,7 @@
       "label": "Pilot target contracts",
       "status": "passed",
       "score": 100,
-      "summary": "5/5 pilot target component(s) have face.json contracts."
+      "summary": "5/5 pilot target component(s) have userface.json contracts."
     },
     {
       "id": "library_contracts",

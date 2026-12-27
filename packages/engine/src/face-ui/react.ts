@@ -55,7 +55,7 @@ function renderMaterializedNode(node: MaterializedFaceUiNode, env: FaceUiRenderE
 
 /**
  * Render Face UI document to React element.
- * This is the core entrypoint for using face.json as a UI spec in real apps.
+ * This is the core entrypoint for using userface.json as a UI spec in real apps.
  */
 export function renderFaceUiToReact(doc: unknown, env: FaceUiRenderEnv, options?: FaceUiReactRenderOptions): React.ReactElement {
   const tree = materializeFaceUiDoc(doc, env);

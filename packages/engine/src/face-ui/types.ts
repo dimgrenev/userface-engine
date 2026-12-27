@@ -1,7 +1,9 @@
-export const FACE_UI_SCHEMA = 'face' as const;
+export const USERFACE_UI_SCHEMA = 'userface' as const;
+export const LEGACY_FACE_UI_SCHEMA = 'face' as const;
+export const FACE_UI_SCHEMA = USERFACE_UI_SCHEMA;
 export const FACE_UI_SCHEMA_VERSION = 1 as const;
 
-export type FaceUiSchema = typeof FACE_UI_SCHEMA;
+export type FaceUiSchema = typeof USERFACE_UI_SCHEMA | typeof LEGACY_FACE_UI_SCHEMA;
 export type FaceUiSchemaVersion = typeof FACE_UI_SCHEMA_VERSION;
 
 export type FaceJsonPrimitive = string | number | boolean | null;

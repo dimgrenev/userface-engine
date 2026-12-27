@@ -77,6 +77,16 @@
       "import": "./dist/esm/source/index.js",
       "require": "./dist/cjs/source/index.js"
     },
+    "./userface-contract": {
+      "types": "./dist/types/userface-contract/index.d.ts",
+      "import": "./dist/esm/userface-contract/index.js",
+      "require": "./dist/cjs/userface-contract/index.js"
+    },
+    "./font-source": {
+      "types": "./dist/types/font-source/index.d.ts",
+      "import": "./dist/esm/font-source/index.js",
+      "require": "./dist/cjs/font-source/index.js"
+    },
     "./face-contract": {
       "types": "./dist/types/face-contract/index.d.ts",
       "import": "./dist/esm/face-contract/index.js",

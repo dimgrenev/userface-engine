@@ -1,5 +1,5 @@
 /**
- * face.json v2 Schema — full runtime contract for UI components.
+ * userface.json v2 Schema — full runtime contract for UI components.
  *
  * Extends v1 (name, props, states) with:
  * - behavior: focus trap, scroll lock, dismiss, drag, roving focus
@@ -10,10 +10,10 @@
  */
 
 import { z } from 'zod';
-import { parseFaceJsonPreviewReference } from '../face-contract/faceJson.js';
+import { parseUserfaceJsonPreviewReference } from '../userface-contract/userfaceJson.js';
 
 const PreviewReferenceSchema = z.unknown().transform((value, context) => {
-  try { return parseFaceJsonPreviewReference(value); }
+  try { return parseUserfaceJsonPreviewReference(value); }
   catch (error) {
     context.addIssue({ code: 'custom', message: error instanceof Error ? error.message : 'Invalid Face preview reference.' });
     return z.NEVER;
@@ -132,7 +132,7 @@ export const UsageContractSchema = z.object({
 }).strict();
 
 // ---------------------------------------------------------------------------
-// Full face.json v2 schema
+// Full userface.json v2 schema
 // ---------------------------------------------------------------------------
 
 export const FaceJsonV2Schema = z.object({
@@ -169,7 +169,7 @@ export type UsageContract = z.infer<typeof UsageContractSchema>;
 export type FaceJsonV2 = z.infer<typeof FaceJsonV2Schema>;
 
 // ---------------------------------------------------------------------------
-// Utility: parse & validate face.json
+// Utility: parse & validate userface.json
 // ---------------------------------------------------------------------------
 
 export function parseFaceJsonV2(data: unknown): FaceJsonV2 {
@@ -181,7 +181,7 @@ export function safeParseFaceJsonV2(data: unknown) {
 }
 
 /**
- * Check if a face.json has any v2 sections.
+ * Check if a userface.json has any v2 sections.
  */
 export function hasV2Sections(face: FaceJsonV2): boolean {
   return !!(face.behavior || face.keyboard || face.aria || face.composition || face.platform || face.usage);
