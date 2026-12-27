@@ -1,18 +1,14 @@
 /// <reference path="../types/global.d.ts" />
 
-// engine/src is treated as ESM ("type":"module"). Use createRequire rooted at process.cwd()
-// so Next/server runtimes can resolve optional deps without bare `require` expressions.
-import { createRequire } from 'module';
+import Module from 'node:module';
+import path from 'node:path';
 
-const _req: NodeRequire = (() => {
-  try {
-    const cwd = (typeof process !== 'undefined' && typeof process.cwd === 'function') ? process.cwd() : '/';
-    const baseUrl = new URL(`file://${String(cwd).replace(/\\/g, '/')}/`);
-    return createRequire(baseUrl);
-  } catch {
-    return createRequire(new URL('file:///'));
-  }
-})();
+// Roots are supplied by the host at runtime. A named createRequire import
+// is a compile-time intrinsic in Webpack and can turn into undefined when
+// the root isn't a constant. Keep resolution in Node, including paths with # or %.
+function requireFrom(root: string): NodeRequire {
+  return Module.createRequire(path.join(root, 'package.json'));
+}
 
 // Resolve the native compiler from the installed engine, independently of cwd.
 // Keep optional compilation dependencies lazy for non-rendering SDK consumers.
@@ -94,7 +90,8 @@ async function getEsbuild(): Promise<any> {
   // IMPORTANT: handle Node vs Browser differently:
   // - Browser: use wasmURL (served by app)
   // - Node: load wasm bytes from the installed package to avoid URL assumptions
-  const esbuildWasm = _req('esbuild-wasm');
+  const hostRequire = requireFrom(process.cwd());
+  const esbuildWasm = hostRequire('esbuild-wasm');
   if (!(esbuildWasm as any)._initialized) {
     // Deduplicate concurrent init: store the init promise so concurrent callers
     // await the same promise instead of calling initialize() twice (which throws).
@@ -103,9 +100,8 @@ async function getEsbuild(): Promise<any> {
         if (typeof window !== 'undefined') {
           await esbuildWasm.initialize({ wasmURL: '/runtime/esbuild.wasm' });
         } else {
-          const fs = _req('fs') as typeof import('fs');
-          const path = _req('path') as typeof import('path');
-          const mainJs = _req.resolve('esbuild-wasm');
+          const fs = hostRequire('fs') as typeof import('fs');
+          const mainJs = hostRequire.resolve('esbuild-wasm');
           const pkgRoot = path.dirname(path.dirname(mainJs));
           const wasmPath = path.join(pkgRoot, 'esbuild.wasm');
           const bytes = await fs.promises.readFile(wasmPath);
@@ -144,7 +140,7 @@ export async function transpileToIIFE(
     loader = 'ts';
     if (!vuePluginFactory) {
       try {
-        const mod = _req('esbuild-plugin-vue');
+        const mod = requireFrom(process.cwd())('esbuild-plugin-vue');
         vuePluginFactory = mod && (mod.default || mod);
       } catch {}
     }
@@ -154,7 +150,7 @@ export async function transpileToIIFE(
     loader = 'ts';
     if (!sveltePluginFactory) {
       try {
-        const mod = _req('esbuild-svelte');
+        const mod = requireFrom(process.cwd())('esbuild-svelte');
         sveltePluginFactory = mod && (mod.default || mod);
       } catch {}
     }
@@ -248,8 +244,7 @@ export async function transpileVfsToIIFE(args: {
     throw new Error('transpileVfsToIIFE must run in Node.js');
   }
 
-  const path = _req('path') as typeof import('path');
-  const crypto = _req('crypto') as typeof import('crypto');
+  const crypto = requireFrom(process.cwd())('crypto') as typeof import('crypto');
 
   const normalizeKey = (p: string): string => {
     const s = String(p || '').replace(/\\/g, '/').replace(/^\/+/, '');
@@ -374,7 +369,7 @@ export async function transpileVfsToIIFE(args: {
     let missing: unknown = null;
     for (const root of dependencyRoots) {
       try {
-        return createRequire(path.join(root, 'package.json'))(id);
+        return requireFrom(root)(id);
       } catch (error) {
         const code = (error as NodeJS.ErrnoException).code;
         if (code !== 'MODULE_NOT_FOUND' && code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw error;

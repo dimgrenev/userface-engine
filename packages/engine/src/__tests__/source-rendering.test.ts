@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import * as React from 'react';
 import * as ReactDOMServer from 'react-dom/server';
 import { runInNewContext } from 'node:vm';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { createEngine } from '../createEngine';
 import { transpileVfsToIIFE } from '../transpiler';
 
@@ -9,6 +12,28 @@ const engine = () => createEngine({ React, ReactDOMServer });
 const htmlOf = (result: Awaited<ReturnType<ReturnType<typeof engine>['renderFromSpec']>>) => (result.data as { html?: string }).html || '';
 
 describe('selected Source SSR', () => {
+  it('resolves a project compiler at runtime, even for roots containing URL delimiters', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'uf project #1 %-'));
+    try {
+      const pkg = join(root, 'node_modules', 'svelte');
+      await mkdir(pkg, { recursive: true });
+      await writeFile(join(pkg, 'package.json'), JSON.stringify({ exports: { './compiler': './compiler.cjs' } }));
+      await writeFile(join(pkg, 'compiler.cjs'), `exports.compile = () => ({
+        js: { code: 'export default "project-compiler"' },
+        css: { code: '.project-compiler {}' }
+      })`);
+      const output = await transpileVfsToIIFE({
+        entryPath: 'Card.svelte', framework: 'svelte', exportName: 'default',
+        files: [{ name: 'Card.svelte', content: '<div />' }],
+        dependencyRoots: [root],
+      });
+      expect(output.cleanCode).toContain('project-compiler');
+      expect(output.styles).toContain('.project-compiler');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
   it('compiles a captured CSS Module import with its matching CSS and local asset', async () => {
     const result = await transpileVfsToIIFE({
       entryPath: 'src/Counter.tsx', framework: 'react', exportName: 'default',
