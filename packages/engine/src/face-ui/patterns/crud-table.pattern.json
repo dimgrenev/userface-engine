@@ -152,7 +152,8 @@
     ]
   },
   "skeleton": {
-    "schema": "face",
+    "schema": "userface",
+    "kind": "component",
     "schema-version": 1,
     "root": {
       "type": "Card",
@@ -287,7 +288,8 @@
     {
       "name": "User management table",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Card",
@@ -362,7 +364,8 @@
     {
       "name": "Product inventory",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Card",

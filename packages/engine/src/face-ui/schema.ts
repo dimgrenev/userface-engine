@@ -1,3 +1,4 @@
+import { hasUserfaceComponentHeader } from '../userface-contract/document.js';
 import { z } from 'zod';
 import {
   FACE_UI_SCHEMA, LEGACY_FACE_UI_SCHEMA,
@@ -33,6 +34,8 @@ export const FaceUiNodeSchema: z.ZodTypeAny = z.lazy(() =>
 
 export const FaceUiDocSchema = z.object({
   schema: z.enum([FACE_UI_SCHEMA, LEGACY_FACE_UI_SCHEMA]),
+  kind: z.literal('component').optional(),
+  font: z.never().optional(),
   'schema-version': z.literal(FACE_UI_SCHEMA_VERSION),
   root: FaceUiNodeSchema,
   meta: z
@@ -45,12 +48,5 @@ export const FaceUiDocSchema = z.object({
 });
 
 export function isFaceUiDoc(value: unknown): boolean {
-  return Boolean(
-    value
-    && typeof value === 'object'
-    && !Array.isArray(value)
-    && ((value as Record<string, unknown>).schema === FACE_UI_SCHEMA || (value as Record<string, unknown>).schema === LEGACY_FACE_UI_SCHEMA)
-    && (value as Record<string, unknown>)['schema-version'] === FACE_UI_SCHEMA_VERSION
-    && (value as Record<string, unknown>).root,
-  );
+  return hasUserfaceComponentHeader(value) && Boolean((value as Record<string, unknown>).root);
 }

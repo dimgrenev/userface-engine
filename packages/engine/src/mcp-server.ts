@@ -22,6 +22,7 @@ import { statSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { readComponentFiles, discoverComponents } from './fs-helpers';
 import { createEngine, type EngineInstance } from './createEngine';
 import type { CreateEngineOptions } from './createEngine';
+import { readComponentContractCandidate } from './userface-contract/userfaceJson.js';
 import { getComponentUserfaceJsonFileNames } from './userface-contract/paths.js';
 import { scanRegistry } from './registry';
 import { RuleEngine, basePolicyPack, type ValidateMode, type BudgetMode } from './rules/index';
@@ -272,11 +273,11 @@ class UserfaceEngineMcpServer {
       {
         name: 'ui_materialize',
         description:
-          'Materialize a face schema v1 JSON document into framework code (e.g. React JSX, Vue, HTML). Returns the generated code.',
+          'Materialize a Userface v1 component JSON document into framework code (e.g. React JSX, Vue, HTML). Returns the generated code.',
         inputSchema: {
           type: 'object',
           properties: {
-            doc: { type: 'object', description: 'The face schema v1 JSON document object' },
+            doc: { type: 'object', description: 'The Userface v1 component JSON document object' },
             componentName: { type: 'string', description: 'Name for the generated component (default: GeneratedComponent)' },
             framework: { type: 'string', enum: ['react', 'vue', 'html'], description: 'Target framework (default: react)' },
           },
@@ -290,7 +291,7 @@ class UserfaceEngineMcpServer {
         inputSchema: {
           type: 'object',
           properties: {
-            doc: { type: 'object', description: 'The face schema v1 JSON document to validate' },
+            doc: { type: 'object', description: 'The Userface v1 component JSON document to validate' },
             registryDir: { type: 'string', description: 'Directory to scan for component registry (for contract validation)' },
             registryManifestPath: { type: 'string', description: 'Project-relative or cwd-contained path to a default-private UF component registry manifest for opt-in public boundary validation' },
             enforceRegistryBoundary: { type: 'boolean', description: 'When true, only Face UI components and public UF manifest components pass the registry-boundary rule' },
@@ -935,10 +936,11 @@ class UserfaceEngineMcpServer {
       for (const filePath of candidates) {
         try {
           const raw = readFileSync(filePath, 'utf-8');
-          const parsed = JSON.parse(raw);
+          const parsed = readComponentContractCandidate(raw);
+          if (!parsed) continue;
           // Validate through v2 schema (v2 fields are optional, so v1-only files pass)
           const result = safeParseFaceJsonV2(parsed);
-          return result.success ? result.data : parsed;
+          return result.success ? { ...parsed, ...result.data } : parsed;
         } catch {
           // try next candidate
         }

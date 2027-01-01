@@ -1,8 +1,5 @@
 import type { FaceUiDoc } from './types';
-import {
-  FACE_UI_SCHEMA,
-  FACE_UI_SCHEMA_VERSION,
-} from './types';
+import { userfaceHeader } from '../userface-contract/document.js';
 import { isFaceUiDoc } from './schema';
 
 export interface MigrationOptions {
@@ -27,8 +24,7 @@ export function migrateFaceUiDoc(raw: unknown, options: MigrationOptions = {}): 
   if (isFaceUiDoc(doc)) {
     return {
       ...doc,
-      schema: FACE_UI_SCHEMA,
-      'schema-version': FACE_UI_SCHEMA_VERSION,
+      ...userfaceHeader('component'),
     } as FaceUiDoc;
   }
 

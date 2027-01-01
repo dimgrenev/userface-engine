@@ -4,7 +4,7 @@ Component intelligence for AI-assisted UI work.
 
 Userface Engine turns a component library into machine-readable contracts and
 tools. It helps an agent discover components, understand their props, validate
-face schema v1 compositions, and generate framework code without guessing component APIs.
+Userface v1 component compositions, and generate framework code without guessing component APIs.
 
 ## Install
 
@@ -23,10 +23,10 @@ Requirements:
 | Area | Capability |
 | --- | --- |
 | Component analysis | Reads component files from a deterministic `entryPath` and extracts props/types |
-| Registry | Scans component directories and reports entries, props, `face.json` status, and metadata |
-| Contracts | Parses and validates `face.json` / face v2 contracts |
-| Composition | Validates face schema v1 trees, registry boundaries, refs/actions, and built-in patterns |
-| Codegen | Generates React, Vue, or HTML from face schema v1 documents |
+| Registry | Scans component directories and reports entries, props, `userface.json` status, and metadata |
+| Contracts | Parses and validates `userface.json` with optional v2 component fields |
+| Composition | Validates Userface v1 component trees, registry boundaries, refs/actions, and built-in patterns |
+| Codegen | Generates React, Vue, or HTML from Userface v1 component documents |
 | Quality rules | Runs the base policy pack for a11y, structure, and contract checks |
 | MCP | Exposes engine tools to AI IDEs over stdio JSON-RPC |
 | Packaging | Ships ESM, CJS, and TypeScript declarations |
@@ -41,7 +41,7 @@ npx userface validate src/components/Button --mode fast
 npx userface states src/components/Button
 npx userface composition-validate dashboard.ui.json --registry-dir src/components
 npx userface materialize dashboard.ui.json --framework react
-npx userface diff --base old.face.json --head new.face.json
+npx userface diff --base old.userface.json --head new.userface.json
 npx userface merge-gate verify userface.merge-gate.json --root .
 npx userface test --dir src/components
 npx userface mcp-serve
@@ -208,8 +208,8 @@ Main tools:
 | `component_render` | Render a component with props |
 | `component_states` | Generate representative visual states |
 | `component_test` | Render generated states and report failures |
-| `composition_validate` | Validate a face schema v1 document |
-| `ui_materialize` | Generate React/Vue/HTML from face schema v1 |
+| `composition_validate` | Validate a Userface v1 component document |
+| `ui_materialize` | Generate React/Vue/HTML from Userface v1 component |
 | `component_contract` | Read a face v2 contract |
 | `component_composition_guide` | Return composition guidance from face v2 |
 | `design_tokens` | Read CSS token metadata when available |
@@ -217,12 +217,15 @@ Main tools:
 | `assembly_flow` | Return the recommended UI assembly flow |
 | `library_guide` | Read local Face UI operating docs when present |
 
-## `face.json`
+## `userface.json`
 
 A contract describes the public API of one component.
 
 ```json
 {
+  "schema": "userface",
+  "schema-version": 1,
+  "kind": "component",
   "name": "Button",
   "props": {
     "variant": {
@@ -244,13 +247,22 @@ A contract describes the public API of one component.
 The registry can combine extracted props with manual contracts. Manual contracts
 are still the right answer for complex component APIs.
 
-## Face Schema V1
+## Userface JSON v1
 
-Face schema v1 is a declarative composition document.
+Use `decodeUserfaceDocument(text)` from `@userface/engine/userface-contract` to identify a document by content. New documents use `userfaceHeader(kind)`. Both kinds share the same schema and version. A component contains a composition tree or component contract. A font contains its complete source tree under `font`. For example, `Family.json` can contain the following document.
+
+```json
+{"schema":"userface","schema-version":1,"kind":"font","font":{"familyName":"Family","fontMaster":[{"id":"regular"}],"glyphs":[]}}
+```
+
+The reader accepts legacy `face` components, untagged v1 Userface components and `userface/font` fonts. It normalizes the header without rewriting files on disk. Unknown versions and conflicting payloads are rejected. The component-specific reader also supports older unversioned props files in component contexts.
+
+A composition document uses this structure.
 
 ```json
 {
-  "schema": "face",
+  "schema": "userface",
+  "kind": "component",
   "schema-version": 1,
   "root": {
     "type": "Card",
@@ -332,7 +344,7 @@ metadata defaults into runtime props. It does not change the older
 ## Known Limits
 
 - Prop extraction is conservative. Complex inherited React types may need a
-  manual `face.json`.
+  manual `userface.json`.
 - React is the primary validated runtime path. Vue and Svelte adapters exist,
   but should be treated as less mature.
 - Browser runtime files are shipped for host apps that already serve the engine

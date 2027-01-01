@@ -1,6 +1,6 @@
 import { array, records, type Dictionary } from './plist.js';
 import {
-  componentLayer,
+
   glyphAt,
   indexFont,
   modern,
@@ -11,6 +11,9 @@ import {
 } from './document.js';
 import { drawLayer, type Drawing } from './outline.js';
 
+import {splineCubics} from './splines.js';
+import {smartLayer} from './smart.js';
+import {inkOf,expandInk} from './ink.js';
 const identity: Matrix = [1, 0, 0, 1, 0, 0];
 function transform(m: Matrix, p: Point) {
   return { x: m[0] * p.x + m[2] * p.y + m[4], y: m[1] * p.x + m[3] * p.y + m[5] };
@@ -18,6 +21,31 @@ function transform(m: Matrix, p: Point) {
 function combine(a: Matrix, [x, y, u, v, tx, ty]: Matrix): Matrix {
   const pos = transform(a, { x: tx, y: ty });
   return [a[0] * x + a[2] * y, a[1] * x + a[3] * y, a[0] * u + a[2] * v, a[1] * u + a[3] * v, pos.x, pos.y];
+}
+
+function visitDrawing(drawing: Drawing, visit: (run: Drawing, m: Matrix) => void, m = identity) {
+  visit(drawing, m);
+  for (const part of drawing.parts) visitDrawing(part.drawing, visit, combine(m, part.transform));
+}
+
+// Paint a glyph in a single nonzero fill. A counter must still cut through
+// the outer contour after either one moves into a referenced component.
+export function drawingPath(drawing: Drawing): string {
+  if (!drawing.parts.length) return drawing.path;
+  let path = '';
+  visitDrawing(drawing, (run, m) => {
+    path += m.every((v, i) => v === identity[i]) ? run.path :
+      run.path.replace(/([MLQC])([^MLQCZ]+)/g, (_, command: string, values: string) => {
+        const coords = values.trim().split(/\s+/).map(Number);
+        for (let i = 0; i < coords.length; i += 2) {
+          const p = transform(m, { x: coords[i], y: coords[i + 1] });
+          coords[i] = p.x;
+          coords[i + 1] = p.y;
+        }
+        return command + coords.join(' ');
+      });
+  });
+  return path;
 }
 
 // Measure the actual outline, including affine component transforms. Control
@@ -52,9 +80,8 @@ export function bearings(drawing: Drawing, width: number) {
       }
       last = end;
     }
-    for (const part of run.parts) visit(part.drawing, combine(m, part.transform));
   }
-  visit(drawing, identity);
+  visitDrawing(drawing, visit);
   return Number.isFinite(min + max + width) ? { left: Math.round(min), right: Math.round(width - max) } : null;
 }
 type PathShape = Extract<Shape, { kind: 'path' }>;
@@ -109,15 +136,19 @@ export function decompose(
     paths: Dictionary[] = [];
   let count = 0;
   function expand(item: Extract<Shape, { kind: 'component' }>, parent: Dictionary, m: Matrix) {
-    if (item.data.piece || item.data.smartComponentValues) throw Error('Smart component needs interpolation');
+
     const target = glyphAt(font, names.get(item.ref) ?? -1);
-    const child = target && componentLayer(target, parent);
+    const child = target && smartLayer(target,parent,item.data);
     if (!child || stack.has(child) || stack.size >= 48 || ++count > 4096) throw Error('Invalid component: ' + item.ref);
     const matrix = combine(m, item.matrix);
     stack.add(child);
     for (const part of readLayer(child).shapes) {
       if (part.kind === 'component') expand(part, child, matrix);
-      else if (part.kind === 'path') paths.push(mapNodes(part, matrix));
+      else if(part.kind==='path'){
+        const ink=inkOf(part.data);
+        if(ink){for(const path of readLayer({shapes:expandInk(part,ink)}).shapes)if(path.kind==='path')paths.push(mapNodes(path,matrix))}
+        else paths.push(mapNodes(splineCubics(part),matrix));
+      }
       else throw Error('Unknown component shape');
     }
     stack.delete(child);
@@ -139,7 +170,9 @@ export function anchorMatches(font: Dictionary, layer: Dictionary, names: Map<st
     const matches: { name: string; at: Point }[] = [];
     if (shape.kind !== 'component') return matches;
     const glyph = glyphAt(font, names.get(shape.ref) ?? -1);
-    const target = glyph && componentLayer(glyph, layer);
+    if(Number(shape.data.traverseAnchors??1)===0)return matches;
+    let target;
+    try{target=glyph && smartLayer(glyph,layer,shape.data)}catch{return matches;}
     if (!target) return matches;
     const anchors = readLayer(target).anchors;
     for (const mark of anchors) {

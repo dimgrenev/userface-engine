@@ -1,5 +1,13 @@
-import { glyphAt, componentLayer, readLayer, type Shape, type Point, type Matrix } from './document.js';
+import { glyphAt, readLayer, type Shape, type Point, type Matrix } from './document.js';
 import type { Dictionary } from './plist.js';
+import {inkOf, expandInk} from './ink.js';
+import {splineCubics,type Contour} from './splines.js';
+import {smartLayer} from './smart.js';
+export function outlinePath(shape:Contour){
+  const ink=inkOf(shape.data);
+  if(!ink)return plainPath(splineCubics(shape));
+  return readLayer({shapes:expandInk(shape,ink)}).shapes.map(p=>plainPath(p as Contour)).join('');
+}
 const point = (p: Point) => p.x + ' ' + p.y;
 const midpoint = (a: Point, b: Point) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 
@@ -20,7 +28,7 @@ function quartic(p: Point[], depth = 0): string {
 
 /** The node type describes the segment ending at that node. Closed paths
  * may start with handles, and consecutive quadratic handles imply midpoints. */
-export function outlinePath(shape: Extract<Shape, { kind: 'path' }>): string {
+function plainPath(shape: Extract<Shape, { kind: 'path' }>): string {
   const { nodes, closed } = shape;
   if (!nodes.length) return '';
   if (nodes.some(n => !Number.isFinite(n.x) || !Number.isFinite(n.y))) throw Error('Invalid point');
@@ -63,7 +71,9 @@ export function drawLayer(font: Dictionary, layer: Dictionary, names: Map<string
         catch (error) { issues.add(String(error)); }
       } else if (shape.kind === 'component') {
         const glyph = glyphAt(font, names.get(shape.ref) ?? -1);
-        const child = glyph && componentLayer(glyph, data);
+        let child;
+        try {child=glyph && smartLayer(glyph,data,shape.data)}
+        catch(e){issues.add(String(e));return;}
         if (!child || !shape.matrix.every(Number.isFinite)) issues.add('Unresolved component: ' + shape.ref);
         else result.parts.push({ transform: shape.matrix, drawing: draw(child), index });
       } else issues.add('Unsupported shape');

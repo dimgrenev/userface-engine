@@ -98,7 +98,7 @@ export function readGlyphsPlist(text: string): Dictionary {
         const raw = bare();
         if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(raw)) return raw;
         // Glyphs 2 uses unquoted hexadecimal strings, e.g. unicode = 0041.
-        if ((field === 'unicode' && /[eE]/.test(raw)) || /^0\d/.test(raw) || /^(glyphname|ref|name|layerId|associatedMasterId|id)$/.test(field)) return raw;
+        if ((field === 'unicode' && /[eE]/.test(raw)) || /^0\d/.test(raw) || /^(glyphname|ref|name|layerId|associatedMasterId|id|kernLeft|kernRight|leftKerningGroup|rightKerningGroup)$/.test(field)) return raw;
         const n = Number(raw);
         if (!Number.isFinite(n) || (Number.isInteger(n) && !Number.isSafeInteger(n))) return { $number: raw };
         return n;

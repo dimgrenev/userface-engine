@@ -159,7 +159,8 @@
     ]
   },
   "skeleton": {
-    "schema": "face",
+    "schema": "userface",
+    "kind": "component",
     "schema-version": 1,
     "root": {
       "type": "Card",
@@ -338,7 +339,8 @@
     {
       "name": "Analytics dashboard",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Card",
@@ -461,7 +463,8 @@
     {
       "name": "Sales dashboard",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Card",

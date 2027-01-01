@@ -1,4 +1,5 @@
 import { array, records, object, type Dictionary, type DataValue } from './plist.js';
+import { editProduction, fontProduction } from './production.js';
 import { materializeAxes, prepareMaster } from './designspace.js';
 import { glyphAt, modern } from './document.js';
 
@@ -89,9 +90,72 @@ export type LayoutEdit =
   | { kind: 'master'; from: string; name: string }
   | { kind: 'metric'; master: string; field: string; value: number }
   | { kind: 'kernGroup'; glyphs?: number[]; side: 'left' | 'right'; name: string }
+  | { kind: 'renameKernGroup'; side: 'left' | 'right'; from: string; name: string }
   | { kind: 'unicode'; codes: number[] };
 
+// Glyph-side membership and the side of a pair are opposite. Rename the
+// actual dictionary keys, never glyph names, feature classes or exceptions.
+function renameGroup(font: Dictionary, side: 'left' | 'right', from: string, input: string): Dictionary {
+  const name = input.trim();
+  if (!from || !name || /[\s@]/.test(name)) throw Error('Invalid kerning group');
+  if (name === from) return font;
+  const pairSide = side === 'right' ? 'left' : 'right';
+  const prefix = side === 'right' ? '@MMK_L_' : '@MMK_R_';
+  const before = prefix + from, after = prefix + name;
+  const members: number[] = [];
+  const conflict = () => { throw Error('Kerning group already exists: ' + name); };
+  records(font.glyphs).forEach((glyph, i) => {
+    const group = kernKeys(glyph, pairSide)[1];
+    if (group === after) conflict();
+    if (group === before) members.push(i);
+  });
+  if (!members.length) throw Error('Missing kerning group');
+  const result = editLayout(font, members[0], { kind: 'kernGroup', side, name, glyphs: members });
+  // Keep the other side (including a group with exactly the same name)
+  // intact. Reject collisions even with orphan rules in a different master.
+  for (const key of ['kerning', 'kerningLTR', 'kerningRTL','kerningVertical']) {
+    const all = font[key];
+    if (!object(all)) continue;
+    const updated = { ...all };
+    for (const [id, table] of Object.entries(all)) {
+      if (!object(table)) continue;
+      const rewrite = (row: Dictionary) => {
+        if (Object.hasOwn(row, after)) conflict();
+        if (!Object.hasOwn(row, before)) return row;
+        const copy = { ...row, [after]: row[before] };
+        delete copy[before];
+        return copy;
+      };
+      // Some producers store the RTL tables in logical pair order.
+      // The MMK prefix identifies the side even in a reversed table.
+      const rows = rewrite(table);
+      let next = rows;
+      for (const [first, row] of Object.entries(rows)) {
+        if (!object(row)) continue;
+        const changed = rewrite(row);
+        if (changed !== row) {
+          if (next === rows) next = { ...rows };
+          next[first] = changed;
+        }
+      }
+      updated[id] = next;
+    }
+    result[key] = updated;
+  }
+  if(object(font.kerningContext)){
+    const contexts:Dictionary={};
+    for(const [text,values] of Object.entries(font.kerningContext)){
+      const key=text.split(/(\s+)/).map(token=>token===before?after:token===before+"'"?after+"'":token).join('');
+      if(Object.hasOwn(contexts,key))conflict();
+      contexts[key]=values;
+    }
+    result.kerningContext=contexts;
+  }
+  return result;
+}
+
 export function editLayout(font: Dictionary, glyphIndex: number, command: LayoutEdit): Dictionary {
+  if (command.kind === 'renameKernGroup') return renameGroup(font, command.side, command.from, command.name);
   if (command.kind === 'gridSetting') {
     const { field, value } = command;
     if (!Object.hasOwn(gridDefaults, field) || !Number.isInteger(value) || value < (field === 'gridLength' ? 0 : 1) || value > 16384) throw Error('Invalid grid setting');
@@ -178,6 +242,13 @@ export function editLayout(font: Dictionary, glyphIndex: number, command: Layout
     for (const key of [box, 'kerningRTL', 'kerningVertical']) {
       const pairs = font[key];
       if (object(pairs) && Object.hasOwn(pairs, id)) updated[key] = { ...pairs, [next]: pairs[id] };
+    }
+    const { paints } = fontProduction(font);
+    if (paints.some(p => p.variants?.some(v => v.master === id))) {
+      return editProduction(updated, { paints: paints.map(p => {
+        const base = p.variants?.find(v => v.master === id);
+        return base ? { ...p, variants: [...(p.variants ?? []), { ...base, master: next }] } : p;
+      }) });
     }
     return updated;
   }

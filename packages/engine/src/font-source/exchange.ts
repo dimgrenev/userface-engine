@@ -1,5 +1,5 @@
 import { array, object, records, readGlyphsPlist, type DataValue, type Dictionary } from './plist.js';
-import { openFont, type FontDocument } from './document.js';
+import { fontFromTree, type FontDocument } from './document.js';
 
 function quote(value: string) {
   return '"' + value.replace(/[\x00-\x1f"\\]/g, c =>
@@ -63,5 +63,5 @@ export function openGlyphsPackage(entries: Record<string, string>) {
     const stem = file.slice(9, -4), key = stem.startsWith('@') ? 'classes' : stem.startsWith('_') ? 'featurePrefixes' : 'features';
     font[key] = [...array(font[key]), { name: stem.replace(/^[@_]/, ''), code: entries[file] }];
   }
-  return openFont(JSON.stringify({ schema: 'userface/font', 'schema-version': 1, font }), 'bundle.userface-font.json');
+  return fontFromTree(font);
 }

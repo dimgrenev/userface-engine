@@ -9,6 +9,7 @@ import { resolve, join, basename, extname, relative } from 'node:path';
 import { discoverComponents, findEntriesInDir } from './fs-helpers';
 import { extractPropsFromCode } from './propParsingHelpers';
 import { safeParseFaceJsonV2 } from './schemas/face-v2.schema';
+import { readComponentContractCandidate } from './userface-contract/userfaceJson.js';
 import { getComponentUserfaceJsonFileNames } from './userface-contract/paths.js';
 
 // ---------------------------------------------------------------------------
@@ -110,7 +111,7 @@ function isIndexEntry(entry: string): boolean {
 }
 
 // ---------------------------------------------------------------------------
-// Face JSON parsing
+// Userface JSON component contracts
 // ---------------------------------------------------------------------------
 
 function tryReadFaceJson(dir: string, componentName: string): {
@@ -125,7 +126,8 @@ function tryReadFaceJson(dir: string, componentName: string): {
     if (!existsSync(fp)) continue;
 
     try {
-      const parsed = JSON.parse(readFileSync(fp, 'utf-8'));
+      const parsed = readComponentContractCandidate(readFileSync(fp, 'utf-8'));
+      if (!parsed) continue;
       // Validate through v2 schema (v2 fields are optional, so v1-only files pass)
       const v2Result = safeParseFaceJsonV2(parsed);
       const raw = v2Result.success ? v2Result.data : parsed;
@@ -134,7 +136,7 @@ function tryReadFaceJson(dir: string, componentName: string): {
       const legacyControls = parsed && typeof parsed === 'object' && Array.isArray(parsed.controls)
         ? parsed.controls
         : undefined;
-      const rawProps = legacyControls || raw.controls || raw.props || [];
+      const rawProps = legacyControls || raw.props || [];
 
       if (Array.isArray(rawProps)) {
         for (const c of rawProps) {

@@ -1,6 +1,7 @@
 import { array, records, type DataValue, type Dictionary } from './plist.js';
 import {
   glyphAt,
+  componentLayer,
   indexFont,
   layerAt,
   modern,
@@ -10,12 +11,25 @@ import {
   type Selection,
 } from './document.js';
 
-import { decompose, setBearing } from './geometry.js';
-import { editDesign, type DesignEdit } from './designspace.js';
+import { bind, bindTarget, interpolate, withWeights, type BoundPoint } from './pointWeights.js';
+import { anchorMatches, decompose, setBearing } from './geometry.js';
+import { editProduction, type ProductionEdit } from './production.js';
+import { coordinates, designAxes, editDesign, type DesignEdit } from './designspace.js';
 import { editSpacing, type SpacingEdit } from './spacing.js';
 import { editLayout, type LayoutEdit } from './layout.js';
 
+import { extractContours, type ExtractionChoices } from './extraction.js';
+export { planComponentExtraction, type ExtractionChoices, type ExtractionLayer, type ContourOption } from './extraction.js';
+
+import { editSpline, validateSplineShape, type SplineEdit } from './splineEdit.js';
+import { transformKnot, setKnot, knotSettings } from './splines.js';
+import { rebindHint, remapLayerHints, type HintBinding } from './hintBindings.js';
+export { HintBindingError, layerHintBindings, type HintBinding } from './hintBindings.js';
+import {editStudio,type StudioEdit} from './studio.js';
 export type FontEdit =
+  | SplineEdit
+  | StudioEdit
+  | ProductionEdit
   | SpacingEdit
   | { kind: 'glyphInfo'; glyphs?: number[]; export?: boolean; tags?: string[]; note?: string }
   | { kind: 'componentRef'; shape: number; ref: string }
@@ -43,17 +57,22 @@ export type FontEdit =
   | { kind: 'splitSegment'; shape: number; index: number }
   | { kind: 'curveSegment'; shape: number; index: number }
   | { kind: 'renameAnchor'; index: number; name: string }
+  | { kind: 'bindHint'; binding: HintBinding; shape: number; index: number }
+  | { kind: 'bindPoint'; source: number; target: { shape: number; index: number } | null }
   | { kind: 'removeNode'; shape: number; index: number }
   | { kind: 'smooth'; shape: number; index: number }
   | { kind: 'openPath'; shape: number }
   | { kind: 'family'; name: string }
   | { kind: 'glyph'; name: string; unicode?: number }
   | { kind: 'layer'; master: string }
+  | { kind: 'specialLayer'; mode: 'alternate' | 'intermediate'; axis: string; value: number }
+  | { kind: 'removeSpecialLayer' }
   | { kind: 'width'; value: number }
   | { kind: 'anchor'; name: string; at: Point }
   | { kind: 'moveAnchor'; index: number; at: Point }
   | { kind: 'removeAnchor'; index: number }
-  | { kind: 'component'; ref: string; at: Point }
+  | { kind: 'component'; ref: string; at: Point; align?: boolean; allMasters?: boolean; copyWidth?: boolean }
+  | { kind: 'extractComponent'; shape: number; name: string; choices?: ExtractionChoices }
   | { kind: 'moveComponent'; shape: number; at: Point }
   | { kind: 'path'; at: Point }
   | { kind: 'removeShape'; shape: number }
@@ -92,6 +111,9 @@ function checkReference(font: Dictionary, target: number, ref: string) {
 
 /** Shared command boundary. The undo owner can retain unchanged glyphs by reference. */
 export function editFont(doc: FontDocument, selection: Selection, command: FontEdit): FontDocument {
+  if (command.kind === 'spline') return { ...doc, font: editSpline(doc.font, selection, command) };
+  if(command.kind==='studio')return {...doc,font:editStudio(doc.font,selection,command)};
+  if (command.kind === 'production') return { ...doc, font: editProduction(doc.font, command.patch) };
   if (
     command.kind === 'coordinate' ||
     command.kind === 'axis' ||
@@ -113,6 +135,7 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
     command.kind === 'metric' ||
     command.kind === 'master' ||
     command.kind === 'unicode' ||
+    command.kind === 'renameKernGroup' ||
     command.kind === 'kernGroup'
   ) {
     return { ...doc, font: editLayout(doc.font, selection.glyph, command) };
@@ -177,12 +200,53 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
   }
   const layer = layerAt(glyph, selection.layer);
   if (!layer) throw Error('Missing layer');
+  if (command.kind === 'removeSpecialLayer') {
+    if (!layer.associatedMasterId || masters.some(m => m.id === layer.layerId)) throw Error('Cannot remove master layer');
+    return setLayers(array(glyph.layers).filter((_, i) => i !== selection.layer));
+  }
+  if (command.kind === 'specialLayer') {
+    if (!current) throw Error('Special layers need a Glyphs 3 source');
+    const axes = designAxes(font);
+    const axis = axes.findIndex(a => a.tag === command.axis);
+    const master = masters.find(m => m.id === layer.layerId);
+    if (!master || axis < 0 || !Number.isFinite(command.value)) throw Error('Select a master and a valid axis');
+    const location = coordinates(font, master);
+    location[axis] = command.value;
+    const values = masters.map(m => coordinates(font,m)[axis]);
+    if (command.value <= Math.min(...values) || command.value >= Math.max(...values))
+      throw Error('Choose a coordinate between masters');
+    const intermediate = command.mode === 'intermediate';
+    if (intermediate && masters.some(m => coordinates(font,m).every((v,i) => v === location[i])))
+      throw Error('A master already exists at this location');
+    const name = intermediate ? '{'+location.join(', ')+'}' : '['+command.axis+' '+command.value+']';
+    const attr: Dictionary = intermediate ? { coordinates: location } :
+      { axisRules: axes.map((_, i): Dictionary => i === axis ? { min: command.value } : {}) };
+    const layers = records(glyph.layers);
+    const copies = intermediate ? [layer] : masters.map(m => layers.find(l => l.layerId === m.id));
+    const extra = copies.map(base => {
+      if (!base) throw Error('Missing master layer');
+      if (layers.some(l => l.associatedMasterId === base.layerId && l.name === name))
+        throw Error('Duplicate special layer');
+      const prefix = String(base.layerId)+'-variant-';
+      let n = 1;
+      while (layers.some(l => l.layerId === prefix+n)) n++;
+      return { ...base, layerId: prefix+n, associatedMasterId: base.layerId, name, attr };
+    });
+    return setLayers([...layers, ...extra]);
+  }
   const set = (patch: Dictionary) => setLayers(replace(glyph.layers, selection.layer, { ...layer, ...patch }));
   const point = ({ x, y }: Point): Dictionary => (current ? { pos: [x, y] } : { position: '{' + x + ', ' + y + '}' });
   const pathNode = ({ x, y }: Point, kind: 'o' | 'l' | 'c') =>
     current ? [x, y, kind] : x + ' ' + y + ' ' + { l: 'LINE', c: 'CURVE', o: 'OFFCURVE' }[kind];
   const view = readLayer(layer);
+  const component = (ref: string, { x, y }: Point): Dictionary => current
+    ? { ref, pos: [x, y], alignment: -1 }
+    : { name: ref, transform: '{1, 0, 0, 1, ' + x + ', ' + y + '}', alignment: -1 };
   switch (command.kind) {
+    case 'bindHint':
+      return set(rebindHint(layer, command.binding, command.shape, command.index));
+    case 'bindPoint':
+      return set({ shapes: bindTarget(layer.shapes, command.source, command.target) });
     case 'bearing':
       return set(setBearing(font, layer, command.side, command.value));
     case 'guide':
@@ -286,7 +350,12 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
         }
         const key = array(layer.shapes).includes(path.data) ? 'shapes' : 'paths';
         const list = array(patch[key] ?? layer[key]).slice();
-        list[array(layer[key]).indexOf(path.data)] = { ...path.data, nodes };
+        const moved = { ...path.data, nodes };
+        if (path.nodes.some(p => /^[hr]/.test(p.type))) {
+          if (layer.locked) throw Error('Unlock the layer first');
+          validateSplineShape(moved);
+        }
+        list[array(layer[key]).indexOf(path.data)] = moved;
         patch[key] = list;
       }
       return set(patch);
@@ -298,26 +367,53 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
     case 'component': {
       const ref = name(command.ref);
       checkReference(font, selection.glyph, ref);
-      const { x, y } = command.at;
-      return current
-        ? set({ shapes: [...array(layer.shapes), { ref, pos: [x, y], alignment: -1 }] })
-        : set({
-            components: [
-              ...array(layer.components),
-              { name: ref, transform: '{1, 0, 0, 1, ' + x + ', ' + y + '}', alignment: -1 },
-            ],
-          });
+      const names = indexFont(font);
+      const source = glyphAt(font, names.get(ref)!)!;
+      const slot = current ? 'shapes' : 'components';
+      const layers = records(glyph.layers);
+      const targets = command.allMasters ? masters.map(m => layers.find(l => l.layerId === m.id)) : [layer];
+      if (!targets.includes(layer) || targets.includes(undefined)) throw Error('Missing component layer');
+      return setLayers(layers.map(l => {
+        if (!targets.includes(l)) return l;
+        const base = componentLayer(source, l);
+        if (!base) throw Error('Missing component layer');
+        const shapes = array(l[slot]);
+        const target = command.copyWidth && !readLayer(l).shapes.length && Number.isFinite(base.width)
+          ? { ...l, width: base.width } : l;
+        const insert = (at: Point) => ({ ...target, [slot]: [...shapes, component(ref, at)] });
+        const placed = insert(command.at);
+        if (!command.align) return placed;
+        const matches = anchorMatches(font, placed, names).at(-1);
+        return matches?.length === 1 ? insert(matches[0].at) : placed;
+      }));
+    }
+    case 'extractComponent': {
+      const ref = name(command.name);
+      if (indexFont(font).has(ref)) throw Error('Duplicate glyph: ' + ref);
+      const { updated, parts } = extractContours(font, selection, command.shape, command.choices ?? {}, component(ref, { x: 0, y: 0 }));
+      const base = replace(font.glyphs, selection.glyph, { ...glyph, layers: updated });
+      return update({ glyphs: [...base, { glyphname: ref, layers: parts }] });
     }
   }
   const shape = view.shapes[command.shape];
   if (!shape || shape.data.locked) throw Error('Missing or locked shape');
   const slot = ['shapes', 'paths', 'components'].find((k) => array(layer[k]).includes(shape.data))!;
-  const put = (entry?: Dictionary) =>
-    set({ [slot]: replace(layer[slot], array(layer[slot]).indexOf(shape.data), entry) });
-  if (command.kind === 'removeShape') return put();
+  const native = shape.kind === 'path' && shape.nodes.some(p => /^[hr]/.test(p.type));
+  const put = (entry?: Dictionary, origins?: (number | null)[], reversed = false) => {
+    if (entry && native) validateSplineShape(entry);
+    const patch = { [slot]: replace(layer[slot], array(layer[slot]).indexOf(shape.data), entry) };
+    if (entry && !origins) return set(patch);
+    const changes = entry && origins ? [{ before: shape.data, after: entry, origins, reversed }] : [];
+    return set(remapLayerHints(layer, { ...layer, ...patch }, changes));
+  };
+  if (command.kind === 'removeShape') {
+    if (layer.locked || (shape.kind === 'path' && shape.nodes.some(p => p.type.includes('X'))))
+      throw Error('Unlock the contour and layer first');
+    return put();
+  }
   if (command.kind === 'decompose') {
     if (shape.kind !== 'component') throw Error('Expected component');
-    return set(decompose(font, layer, shape));
+    return set(remapLayerHints(layer, { ...layer, ...decompose(font, layer, shape) }));
   }
   if (command.kind === 'componentRef') {
     if (shape.kind !== 'component') throw Error('Expected component');
@@ -343,6 +439,7 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
       if (!matrix.every(Number.isFinite)) throw Error('Invalid component transform');
       output.transform = '{' + matrix.map(n=>Number(n.toFixed(12))).join(', ') + '}';
     }
+    if (command.copy) delete output.ufComponent;
     return command.copy ? set({ [slot]: [...array(layer[slot]), output] }) : put(output);
   }
   if (command.kind === 'moveComponent') {
@@ -357,6 +454,10 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
   if (shape.kind !== 'path') throw Error('Expected path');
   const nodes = array(shape.data.nodes).slice();
   const points = shape.nodes;
+
+  if (layer.locked) throw Error('Unlock the layer first');
+  if (command.kind === 'splitSegment' && /^[hr]/.test(points[command.index]?.type ?? ''))
+    return { ...doc, font: editSpline(font, selection, {kind:'spline',op:'insert',shape:command.shape,index:command.index,t:.5}) };
   const wrap = (i: number) => (shape.closed ? (i + nodes.length) % nodes.length : i);
   const handle = (i: number) => points[i]?.type.startsWith('o');
   const move = (i: number, x: number, y: number) => {
@@ -378,12 +479,17 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
       const x = (p.x - cx) * scaleX,
         y = (p.y - cy) * scaleY;
       move(i, Math.round(cx + dx + x * c - y * s), Math.round(cy + dy + x * s + y * c));
+      if (native) nodes[i] = transformKnot(nodes[i], c*scaleX, s*scaleX, -s*scaleY, c*scaleY);
+    });
+    if (command.copy) nodes.forEach((node, i) => {
+      nodes[i] = withWeights(node, bind(points[i], node), true);
     });
     const output = { ...shape.data, nodes };
+    if (command.copy && native) validateSplineShape(output);
     return command.copy ? set({ [slot]: [...array(layer[slot]), output] }) : put(output);
   }
   if (command.kind === 'reversePath') {
-    if (points.some((p) => !['o', 'l', 'q', 'c', 'm'].includes(p.type[0]) || p.type.includes('X')))
+    if (points.some((p) => !['o', 'l', 'q', 'c', 'm', 'h', 'r', 'u'].includes(p.type[0]) || p.type.includes('X')))
       throw Error('Unsupported or locked path');
     const kinds: Record<string, string> = { l: 'LINE', q: 'QCURVE', c: 'CURVE', m: 'MOVE' };
     const indices = points.map((_, i) => i).filter((i) => !handle(i));
@@ -396,9 +502,17 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
         ? [old[0], old[1], type + points[i].type.slice(1), ...old.slice(3)]
         : String(old).replace(/\b(LINE|QCURVE|CURVE|MOVE)\b/, kinds[type]);
     });
-    nodes.reverse();
-    if (shape.closed) nodes.push(...nodes.splice(0, nodes.length - indices[indices.length - 1]));
-    return put({ ...shape.data, nodes });
+    if (native) {
+      // Direction belongs to a knot, tension belongs to the incoming edge.
+      const settings = indices.map(i => knotSettings(nodes[i]));
+      indices.forEach((i,j)=>{
+        const tension = settings[(j+1)%settings.length].tension;
+        nodes[i] = setKnot(transformKnot(nodes[i],-1,0,0,-1),{tension:tension??null});
+      });
+    }
+    const origins = points.map((_, i) => i).reverse();
+    if (shape.closed) origins.push(...origins.splice(0, nodes.length - indices[indices.length - 1]));
+    return put({ ...shape.data, nodes: origins.map(i => nodes[i]) }, origins, true);
   }
   if (command.kind === 'splitSegment' || command.kind === 'curveSegment') {
     // Glyphs names an edge by its end node. Follow it backwards across the
@@ -419,11 +533,14 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
     if (indices.some((j, i) => handle(j) !== (i > 0 && i < degree) || points[j].type.includes('X'))) {
       throw Error('Unsupported or locked segment');
     }
-    let row: Point[] = indices.map((i) => points[i]);
+    let row = indices.map((i) => bind(points[i], nodes[i]));
     if (command.kind === 'curveSegment') {
       if (degree !== 1) throw Error('Select a straight segment');
       const [a, b] = row;
-      const at = (t: number) => pathNode({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, 'o');
+      const at = (t: number) => {
+        const p = interpolate(a, b, t);
+        return withWeights(pathNode(p, 'o'), p);
+      };
       const old = nodes[end];
       nodes[end] = Array.isArray(old)
         ? [old[0], old[1], 'c' + String(old[2]).slice(1), ...old.slice(3)]
@@ -431,11 +548,12 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
       nodes.splice(end, 0, at(1 / 3), at(2 / 3));
     } else {
       // De Casteljau at t=1/2 gives two curves with precisely the same trace.
-      const right: Point[] = [];
+      const right: BoundPoint[] = [];
       for (let i = 1; i <= degree; i++) {
-        row = row.slice(1).map((p, j) => ({ x: (p.x + row[j].x) / 2, y: (p.y + row[j].y) / 2 }));
+        row = row.slice(1).map((p, j) => interpolate(row[j], p, 0.5));
         if (i < degree) {
           move(indices[i], row[0].x, row[0].y);
+          nodes[indices[i]] = withWeights(nodes[indices[i]], row[0]);
           right.unshift(row[row.length - 1]);
         }
       }
@@ -443,13 +561,15 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
       const middle = current
         ? [x, y, degree === 1 ? 'l' : type + 's']
         : x + ' ' + y + ' ' + (degree === 1 ? 'LINE' : degree === 2 ? 'QCURVE SMOOTH' : 'CURVE SMOOTH');
-      nodes.splice(end, 0, middle, ...right.map((p) => pathNode(p, 'o')));
+      nodes.splice(end, 0, withWeights(middle, row[0]), ...right.map((p) => withWeights(pathNode(p, 'o'), p)));
     }
-    return put({ ...shape.data, nodes });
+    const origins: (number | null)[] = points.map((_, i) => i);
+    origins.splice(end, 0, ...Array(nodes.length - points.length).fill(null));
+    return put({ ...shape.data, nodes }, origins);
   }
   if (command.kind === 'openPath') {
     if (points[0]?.type[0] !== 'l' || handle(nodes.length - 1)) throw Error('Open the path at a straight segment');
-    return put({ ...shape.data, closed: 0 });
+    return put({ ...shape.data, closed: 0 }, points.map((_, i) => i));
   }
   if (command.kind === 'moveNode') {
     const i = command.index,
@@ -502,14 +622,16 @@ export function editFont(doc: FontDocument, selection: Selection, command: FontE
       if (step === 1 && points[j] && !removed.has(j)) {
         if (points[j].type.includes('X')) throw Error('Locked node');
         const old = nodes[j];
+        if (native && /^[hr]/.test(points[j].type) && (shape.closed || i>0)) continue;
         nodes[j] = Array.isArray(old)
-          ? [old[0], old[1], 'l', ...old.slice(3)]
+          ? [old[0], old[1], 'l' + points[j].type.slice(1), ...old.slice(3)]
           : String(old).replace(/^(\s*\S+\s+\S+\s+)\S+(?:\s+SMOOTH)?/, '$1LINE');
       }
     }
     if ([...removed].some((j) => points[j].type.includes('X'))) throw Error('Locked node');
-    const rest = nodes.filter((_, j) => !removed.has(j));
-    return rest.length ? put({ ...shape.data, nodes: rest, closed: Number(shape.closed && rest.length > 1) }) : put();
+    const origins = points.map((_, j) => j).filter(j => !removed.has(j));
+    const rest = origins.map(j => nodes[j]);
+    return rest.length ? put({ ...shape.data, nodes: rest, closed: Number(shape.closed && rest.length > 1) }, origins) : put();
   } else if (command.kind === 'close') {
     if (nodes.length < 2) throw Error('Incomplete path');
     return put({ ...shape.data, closed: 1 });

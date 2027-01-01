@@ -18,6 +18,8 @@ import { resolve, basename, dirname } from 'node:path';
 import { readFileSync, writeFileSync, existsSync, mkdirSync, statSync } from 'node:fs';
 import { readComponentFiles, discoverComponents } from './fs-helpers';
 import { createEngine, type CreateEngineOptions, type EngineInstance } from './createEngine';
+import { userfaceHeader, normalizeUserfaceDocument } from './userface-contract/document.js';
+import { readComponentContractCandidate } from './userface-contract/userfaceJson.js';
 import { getComponentUserfaceJsonFileNames } from './userface-contract/paths.js';
 import { withOfflineExecutionPolicy } from './offline-policy';
 import {
@@ -268,7 +270,7 @@ function assertLibraryCliEnabled(command: string): void {
   if (isLibraryCliEnabled()) return;
   process.stderr.write(
     `Error: "${command}" is not part of the public engine CLI yet.\n` +
-    'This release only exposes local component analysis, validation, registry, face document, and MCP workflows.\n'
+    'This release only exposes local component analysis, validation, registry, Userface component document, and MCP workflows.\n'
   );
   process.exit(1);
 }
@@ -414,7 +416,12 @@ async function cmdConnect(args: string[], config: any = {}) {
   for (const dir of dirs) {
     try {
       const facePath = resolve(dir, 'userface.json');
-      if (!overwrite && getComponentUserfaceJsonFileNames(basename(dir)).some(name => existsSync(resolve(dir, name)))) {
+      if (!overwrite && getComponentUserfaceJsonFileNames(basename(dir)).some(name => {
+        const candidate = resolve(dir, name);
+        if (!existsSync(candidate)) return false;
+        // A colocated Name.json may be a font. Never overwrite an existing target.
+        return candidate === facePath || !!readComponentContractCandidate(readFileSync(candidate, 'utf-8'));
+      })) {
         existingFaces++;
         continue;
       }
@@ -426,6 +433,7 @@ async function cmdConnect(args: string[], config: any = {}) {
       if (!spec || !spec.props) continue;
 
       const face: any = {
+        ...userfaceHeader('component'),
         name: spec.name,
         description: `Auto-generated userface.json for ${spec.name}`,
         props: {},
@@ -453,7 +461,7 @@ async function cmdConnect(args: string[], config: any = {}) {
       out(`    ! Error scanning ${basename(dir)}: ${e.message}\n`);
     }
   }
-  out(`  ✓ Face JSON: ${existingFaces} existing, ${generated} generated\n`);
+  out(`  ✓ Userface JSON: ${existingFaces} existing, ${generated} generated\n`);
 
   // 4. Generate userface.config.json
   if (dryRun) {
@@ -539,7 +547,7 @@ async function cmdMaterialize(path: string, args: string[], _config: any = {}) {
   try {
     doc = JSON.parse(readFileSync(abs, 'utf-8'));
   } catch (e: any) {
-    process.stderr.write(`Error reading face document: ${e.message}\n`);
+    process.stderr.write(`Error reading Userface component document: ${e.message}\n`);
     process.exit(1);
   }
 
@@ -772,7 +780,8 @@ function loadComponentFaceJson(cwd: string, targetPath: string, componentName: s
     .map((fileName) => resolve(dir, fileName));
   for (const candidate of candidates) {
     try {
-      return JSON.parse(readFileSync(candidate, 'utf-8'));
+      const contract = readComponentContractCandidate(readFileSync(candidate, 'utf-8'));
+      if (contract) return contract;
     } catch {
       // try next naming convention
     }
@@ -1111,7 +1120,7 @@ async function cmdCompositionValidate(targetPath: string, args: string[], config
   try {
     doc = JSON.parse(readFileSync(absPath, 'utf-8'));
   } catch (e: any) {
-    process.stderr.write(`Error reading face document: ${e.message}\n`);
+    process.stderr.write(`Error reading Userface component document: ${e.message}\n`);
     process.exit(1);
   }
 
@@ -1197,18 +1206,19 @@ async function changedGuardTargetPaths(cwd: string): Promise<{ paths: string[]; 
       }
       try {
         const doc = JSON.parse(readFileSync(resolve(cwd, path), 'utf-8'));
+        if (normalizeUserfaceDocument(doc)?.kind === 'font') continue;
         if (isFaceUiDoc(doc)) {
           paths.add(path);
           continue;
         }
       } catch {
-        // Ignore non-face JSON or deleted paths in changed-file discovery.
+        // Ignore unrelated JSON or deleted paths in changed-file discovery.
       }
       try {
         readComponentFiles(cwd, dirname(path));
         paths.add(dirname(path));
       } catch {
-        // Ignore JSON files that are not face documents or component contracts.
+        // Ignore JSON files that are not Userface component documents or component contracts.
         if (isGuardedInput) unresolvedInputs.add(path);
       }
     }
@@ -1339,7 +1349,7 @@ async function cmdGuardUnsafe(args: string[], _config: any = {}) {
       confidence: 1,
       category: 'contract',
       location: { file: changedTargets.unresolvedInputs[0] },
-      fixHint: 'Run guard with an explicit face document or component path affected by this registry/config/token/style change.',
+      fixHint: 'Run guard with an explicit Userface component document or component path affected by this registry/config/token/style change.',
     }));
   }
 
@@ -1359,7 +1369,7 @@ async function cmdGuardUnsafe(args: string[], _config: any = {}) {
           confidence: 1,
           category: 'contract',
           location: { file: targetPath },
-          fixHint: 'Check that the target path exists and is a readable face JSON document.',
+          fixHint: 'Check that the target path exists and is a readable Userface JSON document.',
         }));
         continue;
       }
@@ -1374,7 +1384,7 @@ async function cmdGuardUnsafe(args: string[], _config: any = {}) {
         } catch {
           // Report a clear unsupported-target violation below.
         }
-        const message = `${targetPath} is not a face document`;
+        const message = `${targetPath} is not a Userface component document`;
         summaries.push(message);
         compositionReports.push(singleViolationReport(targetPath, {
           ruleId: 'guard/unsupported-target',
@@ -1383,7 +1393,7 @@ async function cmdGuardUnsafe(args: string[], _config: any = {}) {
           confidence: 1,
           category: 'contract',
           location: { file: targetPath },
-          fixHint: 'Pass a face JSON document, component source file, or component directory to guard.',
+          fixHint: 'Pass a Userface JSON document, component source file, or component directory to guard.',
         }));
         continue;
       }
@@ -1827,12 +1837,12 @@ Usage:
   userface analyze  <path>                  Analyze a component
   userface validate <path>                  Validate a component (quality gate)
   userface readiness [--root dir]           Analyze repo readiness for AI UI acceptance
-  userface guard [path...] [--changed]      Validate face document changes and emit Userface Proof
+  userface guard [path...] [--changed]      Validate Userface component document changes and emit Userface Proof
   userface trust [path...] [--offline]      Emit local data-boundary Userface Proof
   userface merge-gate verify [evidence]     Verify version-bound review evidence for CI
   userface proof-schema                     Print userface-proof@1 JSON Schema
   userface states   <path> [--userface f.json]  Generate visual states
-  userface materialize <path> [--output p] [--framework f] Materialize face document to React/Vue/HTML code
+  userface materialize <path> [--output p] [--framework f] Materialize Userface component document to React/Vue/HTML code
   userface composition-validate <path> [--registry-dir d] [--registry-manifest p] [--enforce-registry-boundary] [--patterns p] Validate face composition
   userface diff --base <old.json> --head <new.json>  Diff userface.json contracts
   userface render   <path> --props '{...}'  Render with props (SSR)

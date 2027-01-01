@@ -3,7 +3,7 @@
 Public workspace for `@userface/engine`.
 
 `@userface/engine` gives AI-assisted UI tools a typed view of a component library:
-component discovery, prop extraction, `face.json` contracts, face schema composition
+component discovery, prop extraction, Userface JSON contracts, component composition
 validation, code generation, registry scanning, and MCP tools.
 
 ## Packages

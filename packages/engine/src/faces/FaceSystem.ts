@@ -284,7 +284,7 @@ export class FaceSystem implements IFaceSystem {
       
       return data as ComponentFace;
     } catch (error) {
-      throw new Error(`Ошибка парсинга Face JSON: ${error}`);
+      throw new Error(`Не удалось прочитать данные компонента из JSON: ${error}`);
     }
   }
   

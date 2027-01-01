@@ -3,7 +3,7 @@
 This folder is shipped as reference for users of `@userface/engine`.
 
 ## What it shows
-- `face.json`: a minimal face schema v1 UI tree document
+- `userface.json` contains a Userface v1 component tree
 - `AppFromFace.tsx`: React usage with a component registry + actions
 
 ## How to use in your app

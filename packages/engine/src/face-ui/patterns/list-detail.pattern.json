@@ -138,7 +138,8 @@
     ]
   },
   "skeleton": {
-    "schema": "face",
+    "schema": "userface",
+    "kind": "component",
     "schema-version": 1,
     "root": {
       "type": "Bar",
@@ -290,7 +291,8 @@
     {
       "name": "Email client",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Bar",
@@ -389,7 +391,8 @@
     {
       "name": "File manager",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Bar",

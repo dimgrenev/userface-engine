@@ -1,3 +1,4 @@
+import { normalizeUserfaceDocument, hasUserfaceComponentHeader, LEGACY_FONT_SCHEMA, LEGACY_COMPONENT_SCHEMA, USERFACE_SCHEMA } from './document.js';
 import { isJsonRecord, parseJsonRecord } from './json.js';
 
 export type UserfaceJsonState = {
@@ -528,15 +529,34 @@ export function resolveUserfaceJsonPreviewProps(
   return nextProps;
 }
 
+/**
+ * Component discovery also accepts the older, unversioned props and v2 behavior
+ * contracts. A filename by itself must never claim a font or unrelated config.
+ */
+export function readComponentContractCandidate(source: string): Record<string, unknown> | null {
+  const value = parseJsonRecord(source);
+  if (!value) return null;
+  if (value.schema === USERFACE_SCHEMA || value.schema === LEGACY_COMPONENT_SCHEMA ||
+    value.schema === LEGACY_FONT_SCHEMA || value.kind === 'font') {
+    const doc = normalizeUserfaceDocument(value);
+    return doc?.kind === 'component' ? doc : null;
+  }
+  if (isLikelyUserfaceJsonRecord(value)) return value;
+  return typeof value.name === 'string' && ['behavior', 'keyboard', 'aria', 'composition', 'platform', 'usage']
+    .some(key => isJsonRecord(value[key])) ? value : null;
+}
+
 export function isLikelyUserfaceJsonRecord(parsed: Record<string, unknown>): boolean {
-  if (parsed.schema === 'userface/font') return false;
+  if (parsed.schema === LEGACY_FONT_SCHEMA || parsed.kind === 'font') return false;
+  if ((parsed.schema === USERFACE_SCHEMA || parsed.schema === LEGACY_COMPONENT_SCHEMA)
+    && !hasUserfaceComponentHeader(parsed)) return false;
   if (parsed.version === 'ui@1' && readUserfaceJsonRecord(parsed.root)?.type) return true;
   const schemaProps = readUserfaceJsonRecord(parsed.schema)?.props;
   const hasSchemaPropsContract = (Array.isArray(schemaProps) && schemaProps.length > 0)
     || !!readUserfaceJsonTypedPropsControls(schemaProps);
   const hasName = Boolean(parsed.name);
   if (hasName && Object.prototype.hasOwnProperty.call(parsed, 'preview')) return true;
-  if ((parsed.schema === 'userface' || parsed.schema === 'face') && parsed['schema-version'] === 1 && parsed.root) return true;
+  if (hasUserfaceComponentHeader(parsed) && parsed.root) return true;
   if (Array.isArray(parsed.controls)) return true;
   if (Array.isArray(parsed.props)) return true;
   if (hasSchemaPropsContract && hasName) return true;

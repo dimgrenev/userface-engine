@@ -1,5 +1,6 @@
 {
-  "schema": "face",
+  "schema": "userface",
+  "kind": "component",
   "schema-version": 1,
   "meta": {
     "id": "recipe/list-detail",

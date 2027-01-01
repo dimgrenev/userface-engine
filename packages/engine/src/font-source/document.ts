@@ -1,11 +1,16 @@
+import { decodeUserfaceDocument, userfaceHeader, validFontTree, type UserfaceDocument } from '../userface-contract/document.js';
 import { array, object, records, readGlyphsPlist, type DataValue, type Dictionary } from './plist.js';
 
+/** Kept as the dedicated legacy suffix for callers that filter paths without reading contents. */
 export const FONT_SOURCE_SUFFIX = '.userface-font.json';
+export const isJsonFile = (name: string) => /\.json$/i.test(name);
+export const fontSourceStem = (path: string) => path.replace(/\.(?:glyphspackage|glyphs|ufoz?|designspace(?:\.zip)?|otf|ttf|woff2?|userface-font\.json|json)$/i, '');
+export const fontDocumentPath = (path: string) => isJsonFile(path) ? path : fontSourceStem(path) + '.json';
 export const isGlyphsPackage = (path: string) => /\.glyphspackage$/i.test(path);
 export const isFontSourcePath = (path: string) => isGlyphsPackage(path) || /\.(?:glyphs|userface-font\.json)$/i.test(path);
 export const isGlyphsPackageFile = (name: string) =>
   /^(?:fontinfo\.plist|order\.plist|UIState\.plist|kerning\.plist|note\.md|glyphs\/[^/\\]+\.glyph|features\/[^/\\]+\.fea)$/.test(name);
-export type FontDocument = { schema: 'userface/font'; 'schema-version': 1; font: Dictionary };
+export type FontDocument = Extract<UserfaceDocument, { kind: 'font' }>;
 export type Point = { x: number; y: number };
 export type Node = Point & { type: string };
 export type Matrix = [number, number, number, number, number, number];
@@ -15,15 +20,16 @@ export type Shape = { kind: 'path'; nodes: Node[]; closed: boolean; data: Dictio
 export type Layer = { data: Dictionary; shapes: Shape[]; anchors: (Point & { name: string })[] };
 export type Selection = { glyph: number; layer: number };
 export function newFont(familyName: string): FontDocument {
-  return { schema: 'userface/font', 'schema-version': 1, font: {
+  return { ...userfaceHeader('font'), font: {
     '.formatVersion': 3, familyName, unitsPerEm: 1000, versionMajor: 1, versionMinor: 0,
     metrics: ['ascender', 'cap height', 'x-height', 'baseline', 'descender'].map(type => ({ type })),
     fontMaster: [{ id: 'regular', name: 'Regular', metricValues: [800, 700, 500, 0, -200].map(pos => ({ pos })) }], glyphs: [],
   } };
 }
 
-function checkList(value: DataValue, name: string) {
-  if (!Array.isArray(value) || !value.every(object)) throw Error('Invalid font field: ' + name);
+export function fontFromTree(font: Dictionary): FontDocument {
+  if (!validFontTree(font)) throw Error('Invalid font source tree');
+  return { ...userfaceHeader('font'), font };
 }
 
 /** Store the complete tree once. Layer views are projections, never a second persisted outline. */
@@ -32,33 +38,21 @@ export function openFont(source: string, fileName: string): FontDocument {
   // its first key so a renamed file never goes to the wrong decoder.
   const text = source.replace(/^\uFEFF/, '');
   const json = /^\s*\{\s*"(?:[^"\\]|\\.)*"\s*:/.test(text);
-  const value: unknown = json ? JSON.parse(text)
-    : { schema: 'userface/font', 'schema-version': 1, font: readGlyphsPlist(text) };
-  if (!object(value) || value.schema !== 'userface/font' || value['schema-version'] !== 1 || !object(value.font)) {
-    throw Error('Unsupported Userface font document: ' + fileName);
-  }
-  const font = value.font;
-  if (![1, 2, 3, 4].includes(Number(font['.formatVersion'] ?? 1))) throw Error('Unsupported Glyphs version');
-  checkList(font.fontMaster, 'fontMaster');
-  checkList(font.glyphs, 'glyphs');
-  for (const glyph of records(font.glyphs)) {
-    if (glyph.glyphname == null) throw Error('Missing glyph name');
-    if (glyph.layers != null) checkList(glyph.layers, 'layers');
-    for (const layer of records(glyph.layers)) {
-      for (const field of ['anchors', 'paths', 'components', 'shapes']) {
-        if (layer[field] != null) checkList(layer[field], field);
-      }
-    }
-  }
-  return value as FontDocument;
+  if (!json) return fontFromTree(readGlyphsPlist(text));
+  const document = decodeUserfaceDocument(text);
+  if (document?.kind !== 'font') throw Error('Unsupported Userface font document: ' + fileName);
+  return document;
 }
 
 export function unicodeValues(font: Dictionary, glyph: Dictionary): number[] {
   const raw = glyph.unicode;
   if (raw == null) return [];
   const radix = modern(font) ? 10 : 16;
-  return (Array.isArray(raw) ? raw : String(raw).split(',')).map(v => parseInt(String(v).trim(), radix))
-    .filter(n => Number.isInteger(n) && n >= 0 && n <= 0x10ffff);
+  const valid = radix === 10 ? /^[0-9]+$/ : /^[0-9a-f]+$/i;
+  return (Array.isArray(raw) ? raw : String(raw).split(',')).map(value => {
+    const text = String(value).trim();
+    return valid.test(text) ? parseInt(text, radix) : NaN;
+  }).filter(n => n >= 0 && n <= 0x10ffff && !(n >= 0xd800 && n <= 0xdfff));
 }
 export const modern = (font: Dictionary) => Number(font['.formatVersion'] || 1) >= 3;
 export const glyphAt = (font: Dictionary, index: number) => array(font.glyphs)[index] as Dictionary | undefined;
@@ -104,8 +98,25 @@ export function indexFont(font: Dictionary) {
   records(font.glyphs).forEach((glyph, i) => index.set(String(glyph.glyphname), i));
   return index;
 }
+// Designspace/UFO round trips can regenerate layer IDs independently per
+// glyph. Match a unique location within the same master, never by list order.
+function layerLocation(layer: Dictionary) {
+  const attr = object(layer.attr) ? layer.attr : {};
+  if (Array.isArray(attr.coordinates)) return 'at:' + JSON.stringify(attr.coordinates);
+  if (Array.isArray(attr.axisRules)) return 'range:' + JSON.stringify(attr.axisRules.map(rule =>
+    object(rule) ? [rule.min, rule.max] : rule));
+  if (typeof layer.name === 'string' && /(?:\{[^}]+\}|\][^\[]+\]|\[[^\]]+\])$/.test(layer.name)) return layer.name;
+}
+
 export function componentLayer(glyph: Dictionary, from: Dictionary) {
   const layers = records(glyph.layers);
   const master = from.associatedMasterId ?? from.layerId;
-  return layers.find(layer => layer.layerId === from.layerId) ?? layers.find(layer => layer.layerId === master);
+  const exact = layers.find(layer => layer.layerId === from.layerId);
+  if (exact) return exact;
+  const location = from.associatedMasterId && layerLocation(from);
+  if (location) {
+    const matches = layers.filter(l => l.associatedMasterId === master && layerLocation(l) === location);
+    if (matches.length === 1) return matches[0];
+  }
+  return layers.find(layer => layer.layerId === master);
 }

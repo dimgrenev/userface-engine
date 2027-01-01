@@ -1,5 +1,6 @@
 {
-  "schema": "face",
+  "schema": "userface",
+  "kind": "component",
   "schema-version": 1,
   "meta": {
     "name": "face-ui-react example",
@@ -8,7 +9,7 @@
   "root": {
     "type": "Card",
     "props": {
-      "title": "UI from face.json",
+      "title": "UI from userface.json",
       "description": {
         "$ref": "props.subtitle"
       }

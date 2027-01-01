@@ -1,7 +1,8 @@
-export const USERFACE_UI_SCHEMA = 'userface' as const;
-export const LEGACY_FACE_UI_SCHEMA = 'face' as const;
+import { USERFACE_SCHEMA, LEGACY_COMPONENT_SCHEMA, USERFACE_SCHEMA_VERSION } from '../userface-contract/document.js';
+export const USERFACE_UI_SCHEMA = USERFACE_SCHEMA;
+export const LEGACY_FACE_UI_SCHEMA = LEGACY_COMPONENT_SCHEMA;
 export const FACE_UI_SCHEMA = USERFACE_UI_SCHEMA;
-export const FACE_UI_SCHEMA_VERSION = 1 as const;
+export const FACE_UI_SCHEMA_VERSION = USERFACE_SCHEMA_VERSION;
 
 export type FaceUiSchema = typeof USERFACE_UI_SCHEMA | typeof LEGACY_FACE_UI_SCHEMA;
 export type FaceUiSchemaVersion = typeof FACE_UI_SCHEMA_VERSION;
@@ -41,6 +42,7 @@ export type FaceUiNode = {
 
 export type FaceUiDoc = {
   schema: FaceUiSchema;
+  kind?: 'component';
   'schema-version': FaceUiSchemaVersion;
   root: FaceUiNode;
   meta?: {

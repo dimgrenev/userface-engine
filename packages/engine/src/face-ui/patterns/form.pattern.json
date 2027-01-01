@@ -152,7 +152,8 @@
     ]
   },
   "skeleton": {
-    "schema": "face",
+    "schema": "userface",
+    "kind": "component",
     "schema-version": 1,
     "root": {
       "type": "Card",
@@ -222,7 +223,8 @@
     {
       "name": "Login form",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Card",

@@ -159,7 +159,8 @@
     ]
   },
   "skeleton": {
-    "schema": "face",
+    "schema": "userface",
+    "kind": "component",
     "schema-version": 1,
     "root": {
       "type": "Card",
@@ -380,7 +381,8 @@
     {
       "name": "Account settings with danger zone",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Card",
@@ -530,7 +532,8 @@
     {
       "name": "Workspace settings",
       "skeleton": {
-        "schema": "face",
+        "schema": "userface",
+        "kind": "component",
         "schema-version": 1,
         "root": {
           "type": "Card",
